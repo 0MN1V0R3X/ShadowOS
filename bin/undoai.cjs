@@ -87,6 +87,7 @@ async function cmdDoctor() {
   console.log('  playwright-core:  ', doc.playwrightReady ? 'Ready' : 'Missing (run npm ci --ignore-scripts)')
   console.log('  quickjs-emscripten:', doc.quickjsReady ? 'Ready' : 'Missing (run npm ci --ignore-scripts)')
   console.log('  Ollama (local):   ', doc.ollama.reachable ? (doc.ollama.modelReady ? 'Ready (' + doc.ollama.model + ')' : 'Running, missing ' + doc.ollama.model) : 'Not running (optional for AI review)')
+  console.log('  Gemini fallback:  ', doc.geminiFallback ? 'Configured' : 'Disabled or missing key')
   console.log('  Featherless (.env):', doc.hosted ? 'Configured (Judge Lab hosted mode)' : 'Not configured (optional)')
   if (!doc.nodeOk || !doc.playwrightReady || !doc.quickjsReady) process.exitCode = 1
 }

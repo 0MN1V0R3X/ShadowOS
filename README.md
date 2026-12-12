@@ -328,3 +328,9 @@ To draft a new test, supply a nearby existing test as an example. Review the pri
     undoai generate . --playwright tests/checkout.spec.ts "Check that applying SAVE100 leaves the receipt at ₹750."
 
 To run the standalone multi-commit browser pilot, use undoai test branch. It requires npm package availability and installed Chrome.
+
+## Gemini fallback for reviews and test generation
+
+In the companion folder’s ignored .env file, set UNDOAI_GEMINI_FALLBACK=1 and GEMINI_API_KEY to your Google AI Studio key. Restart UndoAI. The doctor command reports configuration status. UNDOAI_GEMINI_MODEL optionally overrides the default gemini-3.5-flash-lite.
+
+UndoAI tries local Ollama first. If local inference is unavailable, Google receives the selected diff and review prompt, the instruction with declared HTML and steps, or the instruction and example Playwright file, depending on the action. Offline rule parsing and ShadowOS test execution stay local. Set UNDOAI_GEMINI_FALLBACK=0 to disable hosted fallback.

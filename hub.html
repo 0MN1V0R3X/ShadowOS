@@ -123,7 +123,7 @@ dialog::backdrop{background:#020509c4}
         <article class="card">
           <span class="tag">Checkout Lab &amp; AI</span>
           <h2>Judge Lab &amp; Acceptance Generator</h2>
-          <p>Test the side-by-side Checkout Judge Lab, run local Ollama diff reviews, or compile English assertions into <code>.undoai-intent.json</code>.</p>
+          <p>Test the side-by-side Checkout Judge Lab, review code with Ollama or your configured Gemini fallback, or compile English assertions into <code>.undoai-intent.json</code>.</p>
           <div class="row">
             <button data-launch="judge">Judge Lab</button>
             <button data-launch="generate">Check Generator</button>
@@ -146,7 +146,7 @@ dialog::backdrop{background:#020509c4}
       <div class="box" style="margin-top:0">
         <span class="tag">IntentGuard Studio</span>
         <h1 style="margin:6px 0 8px;font-size:22px">Generate Application Acceptance Checks</h1>
-        <p style="color:var(--muted);margin-top:0">Write an explicit check (<code>After step 8, keep #paid text at ⦻750</code>) for deterministic offline parsing, or plain English to synthesize checks via your local Ollama model.</p>
+        <p style="color:var(--muted);margin-top:0">Write an explicit check (<code>After step 8, keep #paid text at ⦻750</code>) for deterministic offline parsing, or plain English to synthesize checks with Ollama first. If enabled, Gemini receives the instruction, declared HTML and browser steps when local AI is unavailable.</p>
         <div class="row" style="margin-bottom:10px">
           <input id="genFolder" placeholder="Project folder containing .undoai-intent.json (e.g. ./store)" style="flex:1;min-width:240px">
           <button id="genPickBtn">Browse…</button>

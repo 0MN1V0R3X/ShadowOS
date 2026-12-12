@@ -57,6 +57,7 @@ async function getDoctorReport() {
     nodeOk: Number(process.versions.node.split('.')[0]) >= 24,
     browser,
     ollama,
+    geminiFallback: require("./ai-provider.cjs").enabled(),
     playwrightReady,
     quickjsReady,
     hosted: Boolean(process.env.FEATHERLESS_API_KEY && process.env.FEATHERLESS_MODEL)
