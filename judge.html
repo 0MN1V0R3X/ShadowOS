@@ -1,18 +1,23 @@
 <!doctype html>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UndoAI · Checkout lab</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UndoAI · Checkout comparison</title>
 <link rel="stylesheet" href="/judge.css">
 <main>
-<header><strong>↶ UndoAI</strong><span>LOCAL / CHECKOUT LAB</span><button id="reset">Reset demo</button></header>
-<h1>Can we ship this change?</h1>
-<p>Make checkout teal. Keep the ₹100 discount and ₹750 receipt intact.</p>
-<section><h2>pricing.js · Proposed change</h2><pre id="diff"></pre>
-<button id="bad">Test regression</button><button id="good">Test correction</button>
-<button id="inject">Inject bug + CSS edit</button><button id="restore">Restore pricing.js</button></section>
-<section><h2>IntentGuard</h2>
+<header><strong>↶ UndoAI</strong><button id="reset">Start over</button></header>
+<section aria-live="polite"><div><small>“Make the checkout button green.”</small><h1 id="status">Running both checkouts…</h1></div>
+<button id="next" disabled>Checking…</button></section>
+<div class="grid">
+<article><h2>Original shop <b id="original"></b></h2><img id="left" alt="Original checkout" hidden tabindex="0"></article>
+<article id="preview"><h2><span id="label">AI’s version</span><b id="price"></b></h2><img id="right" alt="Compared checkout" hidden tabindex="0"></article>
+<article class="code"><h2>Original code <small>pricing.js</small></h2><pre id="source"></pre></article>
+<article class="code"><h2 id="heading">AI’s code</h2><pre id="change"></pre></article>
+</div>
+<details><summary>Behind the scenes</summary>
+<pre id="checks"></pre>
 <select id="provider" aria-label="AI provider"><option value="local">Local · Ollama / offline rules</option><option value="hosted">Featherless · hosted</option></select>
-<button id="review">Review regression with AI</button>
+<button id="review">Review original bug with AI</button>
 <input id="text" aria-label="Acceptance instruction" maxlength="500" value="After step 3, keep #code value at SAVE100">
-<button id="generate">Generate checks</button><button id="apply" hidden>Activate in fresh workspace</button></section>
-<section aria-live="polite"><h2 id="status">Starting workspace…</h2><pre id="result"></pre></section>
-</main><script src="/judge.js"></script>
+<button id="generate">Generate checks</button><button id="apply" hidden>Activate in fresh workspace</button>
+<pre id="result"></pre></details>
+<dialog><img id="zoom" alt="Enlarged checkout"><form method="dialog"><button>Close</button></form></dialog>
+</main><script src="/judge.js"></script></html>

@@ -14,9 +14,9 @@
 
 **UndoAI** (*Test the edit. Then decide.*) is a local-first recovery timeline, pre-write proposal gate, and behavioral regression sandbox engineered for AI coding agents and developers.
 
-When an agent modifies code—such as turning a checkout button teal (`#087c69`) while silently collapsing a ₹850 subtotal and ₹750 coupon receipt to ₹0—**ShadowOS** executes the baseline and proposed code side-by-side inside isolated environments while **IntentGuard** blocks server-side approval until every declared assertion passes. Every direct edit on disk is simultaneously captured in an external SQLite timeline for instant, conflict-checked recovery.
+When an agent modifies code—such as turning a checkout button teal (`#087c69`) while silently collapsing a Ħ850 subtotal and Ħ750 coupon receipt to Ħ0—**ShadowOS** executes the baseline and proposed code side-by-side inside isolated environments while **IntentGuard** blocks server-side approval until every declared assertion passes. Every direct edit on disk is simultaneously captured in an external SQLite timeline for instant, conflict-checked recovery.
 
-![Application comparison showing IntentGuard blocking the ₹750 to ₹0 checkout regression](app-regression.png)
+![Application comparison showing IntentGuard blocking the Ħ750 to Ħ0 checkout regression](app-regression.png)
 
 > **Quick Access**: [Download Native Windows Demo (`UndoAI-Native.zip`)](UndoAI-Native.zip) · [Watch V1 Recovery Walkthrough (`UndoAI-Walkthrough.mp4`)](UndoAI-Walkthrough.mp4) · [Browser Simulation (`UndoAI-Demo.html`)](UndoAI-Demo.html) · [Product Showcase (`index.html`)](index.html)
 
@@ -177,7 +177,7 @@ npm ci --ignore-scripts
   npm run app
   ```
   *(Or extract [`UndoAI-Native.zip`](UndoAI-Native.zip) and double-click `App-Demo.cmd` on Windows.)*
-  1. Click **Run comparison** on **01 · Regression** — 3 of 9 assertions fail (`₹750` collapses to `₹0`) and approval is blocked.
+  1. Click **Run comparison** on **01 · Regression** — 3 of 9 assertions fail (`Ħ750` collapses to `Ħ0`) and approval is blocked.
   2. Switch to **Final screen · Step 8** or click any screenshot to inspect and zoom.
   3. Select **02 · Corrected** and run again — all 9 checks pass, unlocking **Approve & apply** and timeline recovery.
 
@@ -251,10 +251,10 @@ Generate draft application checks from natural language (via local Ollama) or de
 
 ```bash
 # Natural-language generation via local Ollama (UNDOAI_MODEL, default granite4.2:8b)
-node intent-generate.cjs ./store "On the receipt, the paid amount should still read ₹750 after checkout."
+node intent-generate.cjs ./store "On the receipt, the paid amount should still read Ħ750 after checkout."
 
 # Deterministic offline generation (no LLM required)
-node intent-generate.cjs ./store "After step 8, keep #paid text at ₹750"
+node intent-generate.cjs ./store "After step 8, keep #paid text at Ħ750"
 ```
 
 Explicit offline pattern: `After step N, keep|expect #id text|value|color|background|visible at|to be VALUE` (`keep` sets `preserve: true`; `expect` sets `preserve: false`). Existing checks are preserved and conflicting expectations fail fast.

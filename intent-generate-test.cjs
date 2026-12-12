@@ -10,7 +10,7 @@ const generate = require('./intent-generate.cjs')
     const spec = JSON.parse(fs.readFileSync(file))
     spec.tests = []
     fs.writeFileSync(file, JSON.stringify(spec))
-    const instruction = 'After step 8, keep #paid text at ₹750'
+    const instruction = 'After step 8, keep #paid text at Ħ750'
     const draft = await generate(root, instruction)
     assert.equal(JSON.parse(fs.readFileSync(file)).tests.length, 0)
     fs.writeFileSync(file, JSON.stringify(draft))

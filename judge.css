@@ -1,15 +1,36 @@
-body{margin:0;background:#10171b;color:#eef5f5;font:16px system-ui}
-main{max-width:940px;margin:auto;padding:3vw 5vw}
-header{display:flex;align-items:center;gap:18px}
-strong{font-size:25px;color:#6fe6c0}
-span{font:12px monospace;color:#abc3cc}header button{margin-left:auto}
-h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.05em;margin:36px 0 0}
-p{color:#b9cdd2;margin:8px 0 28px}
-section{padding:20px;background:#19242b;border:1px solid #32434b;border-radius:14px;margin:12px 0}
-h2{font-size:17px;margin:0 0 12px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:#cbdfeb;margin:8px 0}
-button,input,select{background:#283942;color:white;padding:11px;border:1px solid #45606b;border-radius:7px;margin:4px 3px 4px 0;font:inherit;max-width:100%}
-input{width:100%;box-sizing:border-box;background:#111b20}
-button{cursor:pointer;font-size:14px;font-weight:600}
-button:hover,#bad,#generate{background:#74e5bf;color:#10231f}
-button:disabled{opacity:.5;cursor:wait}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1619;color:#edf4f3;font:16px system-ui}
+main{width:min(94%,1260px,146vh);margin:auto;padding:14px 0}
+header,section,h2{display:flex;justify-content:space-between;align-items:center;gap:12px}
+strong{font-size:25px;color:#9cebc8}
+section{margin:14px 0 20px}
+small,summary{color:#acbfc4;font-weight:450}
+h1{font-size:clamp(19px,2.1vw,30px);margin:4px 0;letter-spacing:-.035em}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{border:1px solid #334349;border-radius:15px;overflow:hidden;background:#19252a}
+h2{margin:0;padding:12px 16px;font-size:16px}
+b{color:#9cebc8;font-size:20px}
+.error b{color:#ffad97}
+.cur{position:relative;display:inline-block;width:1.38em;height:1em;-webkit-text-fill-color:transparent;vertical-align:-0.15em;margin-right:.1em}
+.cur::before{content:'';position:absolute;inset:0;background-color:currentColor;-webkit-mask:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMCAyMiI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48Y2lyY2xlIGN4PSI3IiBjeT0iMTEiIHI9IjQuMyIvPjxwYXRoIGQ9Ik03IDYuN1YyTTExLjMgMTFoNy40TTIzIDE1LjNWMjAiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjExIiByPSI0LjMiLz48cGF0aCBkPSJNOS41IDE5LjhMMjAuNSAyLjIiIHN0cm9rZS13aWR0aD0iMi4yIi8+PC9nPjxjaXJjbGUgY3g9IjciIGN5PSIxMSIgcj0iMS4yNSIgZmlsbD0iIzAwMCIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iMTEiIHI9IjEuMjUiIGZpbGw9IiMwMDAiLz48L3N2Zz4=") center/contain no-repeat;mask:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMCAyMiI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48Y2lyY2xlIGN4PSI3IiBjeT0iMTEiIHI9IjQuMyIvPjxwYXRoIGQ9Ik03IDYuN1YyTTExLjMgMTFoNy40TTIzIDE1LjNWMjAiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjExIiByPSI0LjMiLz48cGF0aCBkPSJNOS41IDE5LjhMMjAuNSAyLjIiIHN0cm9rZS13aWR0aD0iMi4yIi8+PC9nPjxjaXJjbGUgY3g9IjciIGN5PSIxMSIgcj0iMS4yNSIgZmlsbD0iIzAwMCIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iMTEiIHI9IjEuMjUiIGZpbGw9IiMwMDAiLz48L3N2Zz4=") center/contain no-repeat}
+img{display:block;width:100%;cursor:zoom-in}
+[hidden]{display:none}
+.code{background:#121d22}
+.code h2{border-bottom:1px solid #334349;color:#bed0d4;font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.code pre{font:clamp(12px,1.05vw,15px)/1.6 Consolas,monospace;margin:9px 0}
+pre span{display:block;padding:0 10px;color:#b5c8ce}
+em{font-style:normal;color:#637a85;margin-right:14px}
+.ok{background:#193a32;color:#a5f6c7}
+.bug{background:#452a2a;color:#ffb099}
+details{margin-top:16px}
+summary,button{cursor:pointer}
+button,input,select{background:#203030;color:white;padding:10px 14px;border:1px solid #45605d;border-radius:10px;margin:4px 0;font:inherit;max-width:100%}
+input{width:100%}
+#next{background:#a1efc8;color:#10231f;font-weight:700;padding:14px 20px;flex-shrink:0;max-width:42%}
+button:disabled{opacity:.6;cursor:wait}
+dialog{padding:10px;border:none;border-radius:14px;background:#19252a;width:min(96vw,1100px)}
+dialog::backdrop{background:#000b}
+dialog img{max-height:80vh;object-fit:contain;cursor:zoom-out}
+@media(max-width:720px){main{width:96%}section{display:block;padding:0 6px}#next{max-width:100%}.grid{gap:6px}h2{font-size:13px;padding:9px;flex-wrap:wrap;gap:4px}.code small,em{display:none}.code pre{font-size:11px}pre span{padding:2px 5px}b{font-size:16px}}
+@media(min-width:900px) and (max-height:840px){main{padding-top:6px;width:min(94%,136vh)}section{margin:5px 0 12px}.code pre{margin:5px 0}h2{padding:8px 14px}}

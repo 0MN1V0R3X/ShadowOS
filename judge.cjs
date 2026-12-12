@@ -99,14 +99,17 @@ async function action(session, route, input) {
   if (route === '/bad' || route === '/good') {
     const result = await api(route === '/bad'?'shadow/2':'shadow/1')
     if (!result.data.report) throw Error(result.data.error)
-    return result.data.report
+    const pictures = await api(route === '/bad' ? 'pictures/2' : 'pictures/1', undefined, 'GET')
+    const screens = pictures.data.map(side => side.find(shot => shot.at === 6)?.data)
+    if (screens.length !== 2 || screens.some(screen => !screen)) throw Error('Checkout preview unavailable. Try again.')
+    return {...result.data.report, screens}
   }
   throw Error('Unknown action')
 }
 
 let origin
 const server = http.createServer(async (req,res)=>{
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Cache-Control','no-store')
@@ -140,8 +143,8 @@ const server = http.createServer(async (req,res)=>{
       await dispose(session.work)
       session.work = await demo()
       session.event = session.draft = null
-      const {before,bad} = session.work
-      return send(200,{token,hosted,before,bad})
+      const {before,bad,good} = session.work
+      return send(200,{token,hosted,before,bad,good})
     }
     if (req.url === '/generate') session.draft = null
     send(200,await action(session,req.url,JSON.parse(raw)))
@@ -156,3 +159,4 @@ server.listen(Number(process.env.PORT || 4277),'127.0.0.1',()=>{
   origin = 'http://127.0.0.1:'+server.address().port
   console.log(origin)
 })
+

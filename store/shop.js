@@ -4,8 +4,9 @@ async function quote(coupon){
  const res=await fetch('/api/quote',{method:'POST',body:JSON.stringify({coupon,items:[500,350]})})
  const data=await res.json()
  el('count').textContent='2'
- el('saving').textContent=data.discount?'−₹'+data.discount:'₹0'
- el('total').textContent='₹'+data.total
+ const unit=n=>'<span class=cur>Ħ</span>'+n
+ el('saving').innerHTML=data.discount?'−'+unit(data.discount):unit(0)
+ el('total').innerHTML=unit(data.total)
  el('pay').style.backgroundColor=data.color
  el('pay').disabled=false
  sessionStorage.setItem('order',JSON.stringify(data))
