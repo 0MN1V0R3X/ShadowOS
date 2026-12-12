@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UndoAI · Checkout lab</title>
+<link rel="stylesheet" href="/judge.css">
+<main>
+<header><strong>↶ UndoAI</strong><span>LOCAL / CHECKOUT LAB</span><button id="reset">Reset demo</button></header>
+<h1>Can we ship this change?</h1>
+<p>Make checkout teal. Keep the ₹100 discount and ₹750 receipt intact.</p>
+<section><h2>pricing.js · Proposed change</h2><pre id="diff"></pre>
+<button id="bad">Test regression</button><button id="good">Test correction</button>
+<button id="inject">Inject bug + CSS edit</button><button id="restore">Restore pricing.js</button></section>
+<section><h2>IntentGuard</h2>
+<select id="provider" aria-label="AI provider"><option value="local">Local · Ollama / offline rules</option><option value="hosted">Featherless · hosted</option></select>
+<button id="review">Review regression with AI</button>
+<input id="text" aria-label="Acceptance instruction" maxlength="500" value="After step 3, keep #code value at SAVE100">
+<button id="generate">Generate checks</button><button id="apply" hidden>Activate in fresh workspace</button></section>
+<section aria-live="polite"><h2 id="status">Starting workspace…</h2><pre id="result"></pre></section>
+</main><script src="/judge.js"></script>

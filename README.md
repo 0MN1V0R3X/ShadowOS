@@ -1,150 +1,286 @@
-# UndoAI 2.1 · Application comparisons
+# UndoAI 2.1 ⏪🛡️
+### Local-First Time Machine, ShadowOS Behavioral Sandbox & IntentGuard Approval Gate for Coding Agents
 
-Run the same customer journey against the current application and a proposed change. In the sample store, both proposals turn the checkout button teal. Only one preserves the ₹750 receipt after applying a ₹100 coupon.
+[![Node.js](https://img.shields.io/badge/Node.js-v24+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
+[![QuickJS WASM](https://img.shields.io/badge/QuickJS-WASM_Sandbox-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://bellard.org/quickjs/)
+[![SQLite](https://img.shields.io/badge/SQLite-Native_Node-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
+[![Ollama](https://img.shields.io/badge/Ollama-Local_AI-000000?style=for-the-badge&logo=ollama&logoColor=white)](https://ollama.com/)
+[![Release](https://img.shields.io/badge/Release-v2.1.0-087C69?style=for-the-badge)](https://github.com/0MN1V0R3X/UndoAI)
 
-![Checkout comparison showing the ₹750 to ₹0 regression](app-regression.png)
+---
 
-## Start the app demo
+## 🌟 Overview
 
-Use **Node.js 24+ and Chrome**. For installed Edge, set UNDOAI_BROWSER to msedge. Extract the complete native ZIP and open App-Demo.cmd. From a source checkout run these commands instead.
+**UndoAI** (*Test the edit. Then decide.*) is a local-first recovery timeline, pre-write proposal gate, and behavioral regression sandbox engineered for AI coding agents and developers.
 
-    npm ci --ignore-scripts
-    npm run app
+When an agent modifies code—such as turning a checkout button teal (`#087c69`) while silently collapsing a ₹850 subtotal and ₹750 coupon receipt to ₹0—**ShadowOS** executes the baseline and proposed code side-by-side inside isolated environments while **IntentGuard** blocks server-side approval until every declared assertion passes. Every direct edit on disk is simultaneously captured in an external SQLite timeline for instant, conflict-checked recovery.
 
-1. Click **Run comparison**. Chrome runs both versions in fresh headless contexts. Check the subtotal and discount, then select **Final screen** to compare receipts. Select any screenshot to enlarge it.
-2. **01 · Regression** fails three of nine checks. Both the dashboard and server block approval.
-3. Select **02 · Corrected** and run again. All nine checks should pass. Scroll down to inspect the diff and approve the change. Restore it from the timeline.
-4. The temporary shop is disposable. No real order is placed. Stop with Ctrl+C. The demo proposals are scripted. The results and screenshots are collected at runtime.
+![Application comparison showing IntentGuard blocking the ₹750 to ₹0 checkout regression](app-regression.png)
 
-## Use your application
+> **Quick Access**: [Download Native Windows Demo (`UndoAI-Native.zip`)](UndoAI-Native.zip) · [Watch V1 Recovery Walkthrough (`UndoAI-Walkthrough.mp4`)](UndoAI-Walkthrough.mp4) · [Browser Simulation (`UndoAI-Demo.html`)](UndoAI-Demo.html) · [Product Showcase (`index.html`)](index.html)
 
-Start from [the store manifest](store/.undoai-intent.json). Place a copy named .undoai-intent.json in the project root before launch. Run the companion against that folder, then import a proposal for one declared file. The proposal workflow is documented below. **Review inputs and only use trusted projects.** The browser contexts are not VM isolation for arbitrary code.
+---
 
-- Set mode to application. List every required local HTML, JS, MJS, CSS, JSON or SVG file in assets, including entry and the target file. Use paths relative to the project root with forward slashes. Up to 120 tracked files of 256 KiB each. Bring already-built browser assets. UndoAI does not execute install scripts or arbitrary build commands.
-- Each browser uses a virtual origin. Reads come from an in-memory snapshot. Only the proposal version substitutes the new file. The runner intercepts requests, blocks unlisted resources, disables service workers and rejects WebSockets. Third-party assets must be local. A fresh context separates cookies and storage. This is for local testing, not a network security boundary.
-- Optional api names a JS asset defining a synchronous handle(request) function. For /api/ paths it receives method, path, query and raw body. Return a JSON string. Each request uses a fresh bounded QuickJS context, with no Node APIs, persistent database, or real external services. See store/pricing.js. Browser state can persist across pages in one run.
-- Define up to 40 click, fill or wait actions using CSS selectors. Use wait with a visible readiness marker after asynchronous changes. Each of 1–20 assertions checks a selector after action number at (zero means initial load). Read text, value, color, background, or visible. Expected values are strings except visible, which is boolean. Use preserve for behavior that must already work. Set it false for a new requirement. The intent sentence is descriptive.
-- Screenshots cover the final step and optional capture checkpoint. Up to four recent pairs of runs are kept in process memory. The assertions decide approval. Screenshots are for inspection. Runtime errors, blocked resource requests, missing assets and stale inputs can prevent approval. Reports are bound to the declared files and proposal. Direct editor writes are still observed after they occur.
-- Test with npm test for recovery and function checks, and npm run test:app for the application and dashboard suites. Chrome-mode tests require Chrome or the Edge setting above. Browser comparisons have a 35-second budget after launch.
+## 🚀 Key Highlights & Capabilities
 
-## Function mode and recovery
+- 🧪 **ShadowOS Application Comparisons (`application.cjs`)**: Executes real customer journeys (up to 40 `click`, `fill`, and `wait` steps) across baseline and proposed snapshots in fresh, offline headless Chromium or Edge contexts over an in-memory virtual origin (`https://shop.undoai.invalid`), capturing checkpoint and final screenshots alongside optional synchronous `handle(request)` API mocks in QuickJS.
+- 🧩 **ShadowOS Function Sandboxing (`shadow.cjs`)**: Evaluates standalone JavaScript functions from baseline and replacement proposals inside separate `quickjs-emscripten` WebAssembly contexts on a bounded worker thread (`12 MiB` memory limit, `256 KiB` stack, `80 ms` per-eval interrupt, `7 s` worker timeout) with zero Node, browser, disk, or network APIs.
+- 🛡️ **IntentGuard Contract Enforcement (`.undoai-intent.json`)**: Validates developer-controlled acceptance contracts (1–20 assertions) separating `preserve: true` invariants from `preserve: false` intended changes. Automatically invalidates stale comparison reports on disk edits and blocks `POST /approve/:id` at the server until all checks pass cleanly.
+- ⏪ **2-Second Snapshot Timeline & Atomic Recovery (`undoai.cjs`)**: Polls tracked UTF-8 source files every 2 seconds into an external SQLite database (`node:sqlite`), renders a logarithmic-scale timeline rail (`dashboard.html`) for the latest 150 events, runs disk conflict verification prior to every write, and records each restore as its own reversible event.
+- 📋 **Pre-Write Proposal Review Queue (`propose.cjs`)**: Lets coding agents stage complete replacement files into a persistent SQLite queue without touching project files until reviewed. Displays side-by-side and unified diffs, heuristic risk flags (file deletion, empty output, >50% size reduction, sensitive filenames, new `return 0`), and up to 10 filename-stem cross-references.
+- 🤖 **Local AI Diff Review & Acceptance Check Generation (`ai.cjs`, `intent-generate.cjs`)**: Optionally queries local **Ollama** (`127.0.0.1:11434`, default `granite4.2:8b` via `UNDOAI_MODEL`) for structured JSON diff reviews and natural-language acceptance checks, plus supports deterministic offline check syntax (`After step N, keep|expect #id ...`).
+- ⚖️ **Checkout Judge Lab & Zero-Backend Simulation (`judge.cjs`, `UndoAI-Demo.html`)**: Includes a multi-session interactive Checkout Lab (`Judge-Demo.cmd` on `127.0.0.1:4277`) with optional **Featherless** hosted inference alongside a standalone, zero-install browser simulation (`UndoAI-Demo.html`).
 
+---
 
-UndoAI checks proposed JavaScript edits before they reach your project. In the checkout example, a button redesign quietly changes an ₹850 order to ₹0. Two tests catch the regression and block approval.
+## 📸 Visual Walkthrough & Demos
 
-[Download the Windows demo](https://github.com/0MN1V0R3X/UndoAI/raw/refs/heads/main/UndoAI-Native.zip) · [Passing comparison](shadow-pass.png) · [Recovery walkthrough](UndoAI-Walkthrough.mp4)
+| Mode | Regression Blocked | Correction Passed |
+| :--- | :---: | :---: |
+| **Application Mode** (Playwright Virtual Origin · 9 Checks) | ![Application regression blocked 6/9](app-regression.png) | ![Application correction passed 9/9](app-corrected.png) |
+| **Function Mode** (QuickJS WASM Sandbox · 5 Checks) | ![ShadowOS function check failed 3/5](shadow-fail.png) | ![ShadowOS function check passed 5/5](shadow-pass.png) |
+| **Session Timeline & Local AI** (SQLite + Ollama `granite4.2:8b`) | ![Session timeline capturing return 0](timeline.png) | ![Local Ollama AI review recommending restore](analysis.png) |
 
-![Approval blocked after two checkout regressions](shadow-fail.png)
+---
 
-## Run from source
-
-Use Node.js 24 or later.
-
-    git clone https://github.com/0MN1V0R3X/UndoAI.git
-    cd UndoAI
-    npm ci --ignore-scripts
-    npm test
-    npm run demo
-
-For a project of your own, run `npm start -- "path/to/project"`. A detected edit invalidates the last comparison even when you later restore identical contents.
-
-## Packaged demo
-
-**Run the checkout demo** with Node.js 24+. Extract the complete native ZIP and double-click ShadowOS.cmd on Windows, or run `node shadow-demo.cjs`. From a source checkout run `npm ci --ignore-scripts` first. No model required.
-
-1. Open the private local URL printed by the launcher. The demo creates a temporary shop with two scripted proposals.
-2. Run comparison for **01 · Regression**. The button becomes teal, but totals of 850 and 750 collapse to zero. Three of five checks pass. Approval is disabled on the dashboard and refused by the server.
-3. Choose **02 · Corrected** and run again. With all five checks passing, approve and inspect the on-disk change. Use Restore file to recover the original. Stop the companion with Ctrl+C.
-
-## Check your own proposal
-
-Copy `intent-example.json` to `.undoai-intent.json` at the root of the project before launching Start-UndoAI.cmd. Edit it to match the one file you want to protect. Keep this contract under developer control. Import the replacement using the proposal workflow below.
-
-ShadowOS loads baseline and replacement text into separate QuickJS WebAssembly contexts for every example, inside a bounded worker. The companion supplies no Node, browser, disk or network API to the evaluated script. Each call is synchronous. Use standalone JavaScript function declarations, optionally prefixed with export, JSON arguments and scalar expected results. No imports, JSX, async calls, build steps or full application rendering. Use trusted projects and review code manually. Tests do not prove arbitrary code safe.
-
-IntentGuard applies the examples you write. The intent sentence is for human review. With preserve set to true, both versions must equal the expected value. With false, only the proposed result must match, allowing intentional improvements. Execution errors block approval. Provide 1 to 20 tests. The dashboard displays measured results, not a model prediction.
-
-With a contract enabled, unrelated targets are blocked. The contract applies to imported proposals only. Direct editor writes are observed after the fact. A project without a contract retains manual review. If a previously enabled contract disappears, approvals stay blocked. Restart after changing requirements and rerun checks. Reports live in memory and are tied to the exact proposal and contract. Stop competing writers before approval.
-
-## Verification
-
-Run `node shadow-test.cjs` for the gate and `node test.cjs` for recovery. POST /shadow/:id follows the same private loopback authorization and origin requirements as approval. GET /proposal/:id includes guard state. The existing browser simulation and narrated video cover the earlier recovery workflow.
-
-
-
-# UndoAI Native Companion
-
-Use Node.js 24 or newer. The packaged native ZIP includes dependencies. On Windows extract all files together and double-click Start-UndoAI.cmd, then paste a project folder. Or run
-
-    node undoai.cjs "C:\path\to\project" "Checkout refactor"
-
-Open the printed private loopback URL. Keep the terminal open. Ctrl+C stops tracking. Start again with the same path to resume. Each launch gets a session ID. Anyone with the local URL and access to your machine can read and restore snapshots. Keep it private.
-
-## Demo in a scratch project
-
-Create a folder containing cart.ts with 'return subtotal;' before launching. After startup change that line to 'return 0;' and create theme.css. Wait four seconds. Choose cart.ts and restore it. Show the repaired file and unaffected theme. Select Restore to reverse the recovery. Delete theme.css and wait for its deletion event, then recover it.
-
-## Scope
-
-Every two seconds the companion reads supported UTF-8 source and text files recursively. It records all writers together. Fast saves can merge. Renames appear as deletion and creation. Offline events show net changes since shutdown. The dashboard shows the newest 150 events and exports metadata. Only the newest event per file can be reversed. Stop all writers before restoring. Disk checks reduce conflicts but concurrent writes can race. Requires existing parent directories. File contents only, no permissions, directory trees, external actions or database rollback.
-
-Use trusted backed-up projects. Hidden paths, typical generated folders, links, common secret filenames, binary files and files over 256 KiB are skipped. See skip and source in undoai.cjs for exact coverage. Git ignore rules are not applied. Max 4,000 supported files and 32 MiB total source content.
-
-History includes plaintext source code and may include secrets. It grows until manually removed. The exact history folder is printed on startup. After stopping UndoAI, deleting that specific history folder permanently discards the snapshots. Browser-only UndoAI.html sessions are separate.
-
-Run node test.cjs from a scratch directory for the integration tests. Test fixtures are retained there.
-## Proposal review
-
-Launch the native companion with a session label such as "Codex checkout". Direct saves from any editor are observed after the fact. For approval before writing, have the agent prepare the complete replacement in a separate scratch folder. From the watched project root run, adjusting paths as needed
-
-    node C:\UndoAI\propose.cjs Codex src/cart.ts C:\scratch\replacement.ts C:\scratch\review.json
-
-Use Import proposal on the dashboard. Review the complete diff and approve or reject. Only existing tracked files can be proposed. The companion checks the original content again at approval. Rejected proposals leave the file untouched. Pending proposals survive restart. Agent labels are self-reported. Review JSON and SQLite include plaintext originals and replacements. Keep these private.
-
-Flags are local heuristics for deletion, empty output, size reductions, sensitive filenames and new return-zero statements. Possible references list up to ten files containing the filename stem. Neither analysis understands program semantics.
-
-## Phase 5 dashboard
-
-Open UndoAI-Demo.html for a repeatable browser-only simulation. No files are touched. Restore cart.ts, see the simulated checkout total change to 850 rupees, and review the theme proposal. Replay resets the entire demo. The simulated total uses known snapshot matching and sample prices. It never executes project code.
-
-Start-UndoAI.cmd opens the live version for your selected project. Stop any previous companion first. Scrub the timeline to inspect snapshots without modifying files. Time runs from left to right in event order. Bar height represents absolute net byte change on a logarithmic scale. Colors indicate risk rules or restores. Filter by session, filename, flagged events or restores. The first and last differing lines bound the highlighted region, so unchanged interior lines may be highlighted. Sessions are limited to the most recent 150 events in the dashboard.
-
-## Local AI review
-
-Windows quick start: run Ollama with granite4.2:8b installed. Double-click AI-Demo.cmd to launch a real companion in a newly generated scratch project under the system temporary folder. Select cart.js, choose AI review, inspect the excerpts and choose Run local review. Compare the recommendation with the diff. Restore the file yourself and verify that theme.css remains. Stop the server with Ctrl+C. Each launch creates a new folder. The browser-only HTML simulation does not call a model.
-
-For your own project use Start-UndoAI.cmd. For another installed local model supporting JSON schemas, set UNDOAI_MODEL to its full tag before launching. The companion contacts only Ollama at 127.0.0.1 port 11434 for inference. Trust your local service and model configuration. No API key. AI review is optional. The rest of the dashboard works without Ollama.
-
-The preview includes the relative path and excerpts from both snapshots. Omitted context, instructions embedded in code and model errors can affect the result. Never treat the recommendation as authorization. No commands or generated code run. Reviews are stored in tab memory only. Model requests time out after three minutes.
-
-Run node demo.cjs --test for the live model smoke test.
-
-## Architecture
+## 🏗️ System Architecture
 
 ```mermaid
-flowchart LR
-  F[Project files] -->|2 second scans| N[Node companion]
-  N --> S[(Local SQLite)]
-  S --> N
-  P[Proposal JSON] --> D[Browser dashboard]
-  D <-->|Loopback HTTP| N
-  N <-->|Optional excerpts and advice| O[Local Ollama]
-  D -->|Human approval or restore| C[Check current contents]
-  C -->|Match| F
-  C -->|Conflict| B[Block write]
+flowchart TD
+    User["Developer / Coding Agent"]
+
+    subgraph Surfaces["Local UI & Entrypoints"]
+        Dash["Loopback Dashboard (dashboard.html)"]
+        Judge["Checkout Judge Lab (judge.html / judge.cjs)"]
+        Sim["Standalone Browser Simulation (UndoAI-Demo.html)"]
+        Propose["Proposal CLI (propose.cjs)"]
+    end
+
+    subgraph Core["UndoAI Core Companion (Node.js 24+)"]
+        Watcher["2s File Watcher & HTTP API (undoai.cjs)"]
+        Guard["ShadowOS & IntentGuard Engine (shadow.cjs)"]
+        AppRunner["Virtual-Origin Browser Runner (application.cjs)"]
+        Gen["Acceptance Check Generator (intent-generate.cjs)"]
+        AI["Local Review Client (ai.cjs)"]
+    end
+
+    subgraph RuntimeAndStore["Sandboxes, Persistence & AI"]
+        SQLite[("External SQLite History (history.sqlite)")]
+        QuickJS["QuickJS WASM Worker (12 MiB / 80 ms)"]
+        Chrome["Offline Headless Chromium / Edge"]
+        Ollama["Local Ollama (127.0.0.1:11434)"]
+        Featherless["Featherless API (Optional, Judge Lab)"]
+    end
+
+    User -->|Edit / Launch| Watcher
+    Propose -->|Stage Proposal JSON| Dash
+    Dash <-->|Bearer Token + Loopback HTTP| Watcher
+    Judge <-->|Session Workspace| Watcher
+    Watcher --> SQLite
+    Watcher --> Guard
+    Watcher --> AI
+    Guard -->|Function Mode| QuickJS
+    Guard -->|Application Mode| AppRunner
+    AppRunner --> Chrome
+    AppRunner -->|Synchronous /api/*| QuickJS
+    AI -->|Diff Excerpts| Ollama
+    Gen -->|HTML + Steps| Ollama
+    Judge -.->|Optional Hosted Mode| Featherless
+    Watcher -->|Disk Content Verify + Atomic Rename| User
 ```
 
-The Node companion performs disk checks. The standalone simulation is separate. Open index.html in the full repository for the product page and walkthrough.
+---
 
+## 🛠️ Technology Stack
 
-### Generate acceptance checks from instructions
+| Layer | Technologies |
+| :--- | :--- |
+| **Runtime & Core APIs** | [Node.js 24+](https://nodejs.org/) (CommonJS `.cjs`, `node:sqlite`, `node:worker_threads`, `node:http`, `node:crypto`) |
+| **Browser Sandbox** | [Playwright Core 1.66](https://playwright.dev/) (Offline Chromium / MS Edge virtual-origin runner & screenshot capture) |
+| **JS Execution VM** | [QuickJS Emscripten 0.31](https://github.com/justjake/quickjs-emscripten) (Bounded WebAssembly sandbox for functions & `/api/*` mocks) |
+| **Persistence Engine** | Native [`node:sqlite`](https://nodejs.org/api/sqlite.html) (`DatabaseSync` stored outside watched project directories) |
+| **Frontend Dashboards** | Vanilla HTML5, CSS3, ES2024 JavaScript (`dashboard.html`, `judge.html`, `UndoAI-Demo.html`, `index.html`) |
+| **Local & Optional AI** | [Ollama](https://ollama.com/) (`127.0.0.1:11434`, default `granite4.2:8b`), Optional [Featherless](https://featherless.ai/) (`judge.cjs`) |
+| **Testing & Launchers** | Node `assert/strict` suites, Playwright UI checks, Windows `.cmd` one-click launchers |
 
-From the companion directory, run the following command with an application workspace and a sentence. The generator prints a draft application manifest. Review its assertions and copy approved checks into the workspace’s existing .undoai-intent.json before running ShadowOS. Existing checks are retained and conflicting expectations are reported.
+---
 
-    node intent-generate.cjs ./store "On the receipt, the paid amount should still read ₹750 after checkout."
+## 📁 Project Directory Structure
 
-Free-form instructions use the installed local Ollama model (UNDOAI_MODEL). Include the expected observable outcome. The generator uses the existing browser steps and declared HTML pages. For offline generation without a model, specify the checkpoint, selector and expected reading directly. Step zero is the initial page. Use keep for a preserved result or expect for a requested change.
+```text
+UndoAI/
+├── store/                     # Sample Fieldnotes store & reference application manifest
+│   ├── .undoai-intent.json    # Application-mode IntentGuard contract (8 steps, 9 checks)
+│   ├── index.html             # Storefront page
+│   ├── pricing.js             # Synchronous handle(request) pricing & button color logic
+│   ├── receipt.html           # Order confirmation view
+│   ├── receipt.js             # Order confirmation renderer
+│   ├── shop.css               # Storefront stylesheet
+│   └── shop.js                # Cart, coupon & checkout navigation handlers
+├── undoai.cjs                 # Core 2s file watcher, SQLite store & authenticated HTTP server
+├── shadow.cjs                 # ShadowOS QuickJS WASM worker & IntentGuard policy enforcer
+├── application.cjs            # Offline Chromium virtual-origin runner & screenshot capture
+├── ai.cjs                     # Diff excerpt clipper & local Ollama structured review client
+├── intent-generate.cjs        # Natural-language & explicit syntax acceptance check generator
+├── propose.cjs                # CLI utility to stage agent replacements into review JSON
+├── judge.cjs                  # Multi-session Checkout Judge Lab server (127.0.0.1:4277)
+├── judge.html                 # Checkout Judge Lab web interface
+├── judge.js                   # Checkout Judge Lab client controller
+├── judge.css                  # Checkout Judge Lab styling
+├── dashboard.html             # Session timeline, split/unified diff viewer & ShadowOS UI
+├── index.html                 # Product landing page & walkthrough portal
+├── UndoAI-Demo.html           # Standalone zero-backend browser recovery simulation
+├── app-demo.cjs               # Scripted application-mode regression/correction demo
+├── shadow-demo.cjs            # Scripted function-mode QuickJS regression/correction demo
+├── demo.cjs                   # Scripted scratch workspace demo & --test AI smoke runner
+├── test.cjs                   # Watcher, proposal, restore, conflict & offline recovery suite
+├── shadow-test.cjs            # Function-mode ShadowOS, IntentGuard & runtime bound suite
+├── app-test.cjs               # Application-mode comparison, dependency invalidation & asset suite
+├── app-ui-test.cjs            # End-to-end Playwright dashboard interaction suite
+├── intent-generate-test.cjs   # Acceptance check generator & conflict guard test
+├── intent-example.json        # Starter function-mode .undoai-intent.json contract
+├── App-Demo.cmd               # Windows launcher for application comparison demo
+├── ShadowOS.cmd               # Windows launcher for function-mode ShadowOS demo
+├── AI-Demo.cmd                # Windows launcher for local Ollama review demo
+├── Judge-Demo.cmd             # Windows launcher for Checkout Judge Lab (loads .env)
+├── Start-UndoAI.cmd           # Windows launcher for watching a chosen project folder
+├── UndoAI-Native.zip          # Packaged Windows native demo archive (includes dependencies)
+├── UndoAI-Walkthrough.mp4     # Recorded V1 checkout recovery walkthrough video
+├── *.png                      # UI & comparison captures (app-*, shadow-*, timeline, analysis, fixed)
+└── package.json               # Node >=24 engine constraint, dependencies & npm scripts
+```
 
-    node intent-generate.cjs ./store "After step 8, keep #paid text at ₹750"
+---
 
-Run the browser regression with node intent-generate-test.cjs.
+## ⚙️ Quick Start & Installation
+
+### Prerequisites
+- **Node.js**: `v24.0.0` or higher (required for built-in `node:sqlite`)
+- **Browser** *(for Application mode)*: **Google Chrome** installed, or **Microsoft Edge** with `UNDOAI_BROWSER=msedge`
+- **Ollama** *(Optional, for AI review & free-form check generation)*: Local Ollama running on `127.0.0.1:11434` with `granite4.2:8b` (or set `UNDOAI_MODEL`)
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/0MN1V0R3X/UndoAI.git
+cd UndoAI
+```
+
+### 2. Install Dependencies
+```bash
+npm ci --ignore-scripts
+```
+
+### 3. Run Interactive Demos
+- **Application Comparison Demo (ShadowOS + Chrome)**:
+  ```bash
+  npm run app
+  ```
+  *(Or extract [`UndoAI-Native.zip`](UndoAI-Native.zip) and double-click `App-Demo.cmd` on Windows.)*
+  1. Click **Run comparison** on **01 · Regression** — 3 of 9 assertions fail (`₹750` collapses to `₹0`) and approval is blocked.
+  2. Switch to **Final screen · Step 8** or click any screenshot to inspect and zoom.
+  3. Select **02 · Corrected** and run again — all 9 checks pass, unlocking **Approve & apply** and timeline recovery.
+
+- **Function Sandbox Demo (ShadowOS + QuickJS WASM)**:
+  ```bash
+  npm run demo
+  ```
+  *(Or double-click `ShadowOS.cmd`.)* Compares **01 · Regression** (3/5 checks, approval blocked) vs **02 · Corrected** (5/5 checks pass).
+
+- **Local AI Review Demo (`AI-Demo.cmd` / `demo.cjs`)**:
+  With Ollama serving `granite4.2:8b`, double-click `AI-Demo.cmd` (or run `node demo.cjs`) to inspect a scratch project regression, preview the clipped diff, and run **✦ AI review**.
+
+- **Checkout Judge Lab (`Judge-Demo.cmd` / `judge.cjs`)**:
+  Double-click `Judge-Demo.cmd` (or run `node --env-file-if-exists=.env judge.cjs`) and open `http://127.0.0.1:4277`. Supports resetting isolated temporary workspaces, testing regressions/corrections, injecting bugs + CSS edits, and generating new acceptance checks.
+
+- **Browser-Only Simulation (`UndoAI-Demo.html`)**:
+  Open [`UndoAI-Demo.html`](UndoAI-Demo.html) directly in any browser for a zero-backend simulation (no disk writes, no model calls).
+
+### 4. Track Your Own Project & Stage Agent Proposals
+Start the native companion against a trusted project folder (or double-click `Start-UndoAI.cmd`):
+```bash
+npm start -- "C:\path\to\project" "Checkout refactor"
+```
+To review an AI agent's edit **before** it touches disk, have the agent write its complete replacement to a scratch file and package a proposal from your watched project root:
+```bash
+node C:\path\to\UndoAI\propose.cjs Codex src/cart.ts C:\scratch\replacement.ts C:\scratch\review.json
+```
+Click **＋ Import proposal** on the dashboard, inspect the diff, ShadowOS report, or local AI review, and click **Approve & apply** or **Reject**.
+
+### 5. Run Verification Suites
+```bash
+# Core recovery, proposal queue, conflict checks & QuickJS ShadowOS tests
+npm test
+
+# Application comparison, virtual-origin assets & Playwright dashboard UI tests
+npm run test:app
+
+# Acceptance check generator & conflict protection test
+node intent-generate-test.cjs
+
+# Live local Ollama AI review & restore smoke test
+node demo.cjs --test
+```
+
+---
+
+## 🧪 ShadowOS & IntentGuard Modes
+
+Place `.undoai-intent.json` in your project root before launching UndoAI to enforce automated behavioral checks on proposals targeting a declared file:
+
+### 1. Application Mode (`mode: "application"`)
+Reference manifest: [`store/.undoai-intent.json`](store/.undoai-intent.json)
+- **Explicit Asset Snapshot**: Declares up to `120` local `.html`, `.js`, `.mjs`, `.css`, `.json`, or `.svg` assets (`<= 256 KiB` each, relative forward-slash paths). No build scripts or package installs are executed.
+- **Virtual Origin & Network Isolation**: Routes requests exclusively from an in-memory snapshot under `https://shop.undoai.invalid`, aborts unlisted/external resources, disables service workers, blocks WebSockets, and isolates cookies/storage per context (`35 s` total budget; keeps up to 4 recent screenshot sets in memory).
+- **Optional Synchronous API Handler**: `api` points to a JS file (e.g., [`store/pricing.js`](store/pricing.js)) exporting `handle(request)` (`method`, `path`, `query`, `body`) executed inside a fresh bounded QuickJS context per `/api/*` request.
+- **Steps & Assertions**: Supports up to `40` `click`, `fill`, or `wait` actions and `1–20` assertions checking `text`, `value`, `color`, `background`, or `visible` at checkpoint `at` (`0` = initial load) with `preserve: true` (must match baseline & expectation) or `preserve: false` (intentional change).
+
+### 2. Function Mode (`mode: "function"` or omitted)
+Reference manifest: [`intent-example.json`](intent-example.json)
+- Evaluates standalone JavaScript function declarations (optionally `export function ...`) in separate QuickJS WASM contexts inside a worker thread (`12 MiB` memory, `256 KiB` stack, `80 ms` per evaluation).
+- Tests `1–20` deterministic calls with JSON `args` and scalar expected values (`string`, `number`, `boolean`, or `null`).
+
+> **Contract Invariants**: When `.undoai-intent.json` is enabled, proposals for unrelated files are blocked, direct editor writes invalidate cached reports, and deleting or altering the contract blocks approval until restarted and re-verified.
+
+---
+
+## 🤖 Local AI Review & Acceptance Check Generation
+
+### Generating Acceptance Checks (`intent-generate.cjs`)
+Generate draft application checks from natural language (via local Ollama) or deterministic offline syntax, inspect the JSON output, and merge approved checks into `.undoai-intent.json`:
+
+```bash
+# Natural-language generation via local Ollama (UNDOAI_MODEL, default granite4.2:8b)
+node intent-generate.cjs ./store "On the receipt, the paid amount should still read ₹750 after checkout."
+
+# Deterministic offline generation (no LLM required)
+node intent-generate.cjs ./store "After step 8, keep #paid text at ₹750"
+```
+
+Explicit offline pattern: `After step N, keep|expect #id text|value|color|background|visible at|to be VALUE` (`keep` sets `preserve: true`; `expect` sets `preserve: false`). Existing checks are preserved and conflicting expectations fail fast.
+
+### Advisory AI Diff Review & Optional Judge Lab Provider
+- **Local Privacy (`ai.cjs`)**: Contacts only `http://127.0.0.1:11434/api/*` and enforces that `UNDOAI_MODEL` is a local model (rejecting cloud/remote tags). Sends only the relative file path and clipped before/after excerpts (`180 s` timeout), keeps results in tab memory only, and treats recommendations strictly as advisory.
+- **Optional Hosted Inference (`judge.cjs`)**: Setting `FEATHERLESS_API_KEY` and `FEATHERLESS_MODEL` in a local `.env` file enables the **Featherless · hosted** dropdown option inside the Checkout Judge Lab (`hosted` generation supports text checks only; idle demo sessions expire after 15 minutes).
+
+---
+
+## 🔒 Security Boundaries & Operational Scope
+
+- **Authenticated Loopback Server**: Binds strictly to `127.0.0.1` on an ephemeral port (`0`), protects endpoints with a random 256-bit Bearer token in the URL `#fragment`, validates `Host` and `Origin` headers, enforces `Cache-Control: no-store`, and applies a strict Content Security Policy (`default-src 'none'`). Keep printed URLs private.
+- **Trusted Projects Only**: Browser contexts and QuickJS limits protect against accidental regressions on **trusted, backed-up projects**—they are not VM-level isolation against hostile code. Always inspect diffs and `.undoai-intent.json` changes manually.
+- **Watcher Coverage & Skips**: Tracks UTF-8 source files (`<= 256 KiB` each, up to `4,000` files / `32 MiB` total). Automatically skips hidden paths, `node_modules`, `dist`, `build`, `target`, `vendor`, `coverage`, `out`, `__pycache__`, `venv`, symlinks, binaries, `.min.` files, `lock.json`, and common secret/credential filenames (`.gitignore` rules are not applied).
+- **Conflict Checks & History Hygiene**: Verifies current disk contents before every restore or approval and writes via temporary file + atomic rename; stop competing writers prior to applying. SQLite databases (stored outside the project under `%LOCALAPPDATA%\.undoai`) and review JSON files contain plaintext source code—delete the printed history folder after stopping UndoAI to permanently discard snapshots.
+
+---
+
+## 📜 License & Acknowledgments
+
+- **Repository**: [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI) (`private: true`)
+- **Built With**: Node.js `node:sqlite` & `node:worker_threads`, [Playwright](https://playwright.dev/), [QuickJS Emscripten](https://github.com/justjake/quickjs-emscripten), and [Ollama](https://ollama.com/)
+
+---
+
+<p align="center">
+  <b>Test the edit. Then decide. — Time-machine recovery & behavioral gates for coding agents.</b>
+</p>
