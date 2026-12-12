@@ -29,10 +29,16 @@ Usage:
   undoai generate <folder> "<instruction>" [--write]
       Generate application acceptance checks for .undoai-intent.json.
 
+  undoai check --base main --candidate HEAD --test tests/checkout.spec.ts [--project subfolder]
+      Compare two committed revisions with the project Playwright runner.
+
+  undoai generate <folder> --playwright <example.spec.ts> "<instruction>"
+      Print a draft Playwright test for review.
+
   undoai doctor
       Check Node.js, Chrome/Edge, Playwright, QuickJS, and Ollama readiness.
 
-  undoai test [all|core|app|ui|intent|hub]
+  undoai test [all|core|app|ui|intent|hub|branch]
       Run automated verification suites.`)
 }
 
@@ -107,6 +113,11 @@ async function cmdGenerate(args, flags) {
     process.exitCode = 1
     return
   }
+  if (words[0] === "--playwright") {
+    if (flags.write || !words[1]) throw Error("Supply an example test. Playwright drafts print to stdout for review.")
+    console.log(await require("../playwright-draft.cjs")(folder,words[1],words.slice(2).join(" ")))
+    return
+  }
   const target = path.resolve(folder)
   const spec = await generateChecks(target, words.join(' '))
   if (flags.write) {
@@ -125,12 +136,13 @@ async function cmdGenerate(args, flags) {
 function cmdTest(args) {
   const scope = (args[0] || 'all').toLowerCase()
   const suites = {
+    branch: ['branch-check-test.cjs'],
     core: ['test.cjs', 'shadow-test.cjs'],
     app: ['app-test.cjs', 'app-ui-test.cjs'],
     ui: ['app-ui-test.cjs'],
     intent: ['intent-generate-test.cjs'],
     hub: ['hub-test.cjs'],
-    all: ['test.cjs', 'shadow-test.cjs', 'app-test.cjs', 'app-ui-test.cjs', 'intent-generate-test.cjs', 'hub-test.cjs']
+    all: ['test.cjs', 'shadow-test.cjs', 'app-test.cjs', 'app-ui-test.cjs', 'intent-generate-test.cjs', 'hub-test.cjs', 'branch-check-test.cjs']
   }
   const list = suites[scope]
   if (!list) {
@@ -154,7 +166,9 @@ async function main() {
   const cmd = args[0] || 'hub'
   const rest = args.slice(1)
 
-  if (cmd === 'hub') {
+  if (cmd === 'check') {
+    process.exitCode = await require('../branch-check.cjs')(rest)
+  } else if (cmd === 'hub') {
     await runHubSession({ initialTab: 'home' }, flags)
   } else if (cmd === 'watch') {
     const folder = path.resolve(rest[0] || '.')

@@ -310,3 +310,21 @@ Explicit offline pattern: `After step N, keep|expect #id text|value|color|backgr
 <p align="center">
   <b>Test the edit. Then decide. — Time-machine recovery & behavioral gates for coding agents.</b>
 </p>
+
+## Compare committed branches on your own project
+
+From the target repository, run the installed UndoAI CLI (or invoke the companion’s bin/undoai.cjs by absolute path).
+
+    undoai check --base main --candidate HEAD --test tests/checkout.spec.ts
+
+Use a trusted npm application with a committed package-lock.json, a project-local @playwright/test runner, installed browsers and one root Playwright configuration with a local webServer. The fixture must reset its own disposable data. Each side receives a separate UNDOAI_TEST_STATE_DIR for applications that accept a state directory. Both installs and test suites run with your local account and environment.
+
+UndoAI installs each revision into a detached temporary worktree, runs the selected file serially, and compares the observed tests. Use identical test inputs across revisions. The checker guards the selected file, its test directory and conventionally named test, fixture and configuration paths. Keep imported test helpers under those directories. Dependency setup and test execution each have a five-minute limit per revision.
+
+Exit 0 means the selected journey passed on both commits. Exit 1 means a candidate assertion failed after the baseline passed. Exit 2 means the comparison was inconclusive. The CLI prints the evidence directory containing summary.json, runner logs, Playwright JSON reports and retained failure traces. View a trace with your project’s Playwright show-trace command. Remove the evidence directory when finished.
+
+To draft a new test, supply a nearby existing test as an example. Review the printed code, save it alongside the example, and run it against your baseline before adopting it.
+
+    undoai generate . --playwright tests/checkout.spec.ts "Check that applying SAVE100 leaves the receipt at ₹750."
+
+To run the standalone multi-commit browser pilot, use undoai test branch. It requires npm package availability and installed Chrome.
