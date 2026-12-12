@@ -1,4 +1,6 @@
-# UndoAI 2.1 ⏪🛡️
+# ![UndoAI](brand/UndoAI-logo.png)
+
+**Version 2.1** · [UndoAI app icon](brand/UndoAI-symbol.svg)
 ### Local-First Time Machine, ShadowOS Behavioral Sandbox & IntentGuard Approval Gate for Coding Agents
 
 [![Node.js](https://img.shields.io/badge/Node.js-v24+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)

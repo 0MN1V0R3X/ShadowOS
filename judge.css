@@ -33,3 +33,5 @@ dialog::backdrop{background:#000b}
 dialog img{max-height:80vh;object-fit:contain;cursor:zoom-out}
 @media(max-width:720px){main{width:96%}section{display:block;padding:0 6px}#next{max-width:100%}.grid{gap:6px}h2{font-size:13px;padding:9px;flex-wrap:wrap;gap:4px}.code small,em{display:none}.code pre{font-size:11px}pre span{padding:2px 5px}b{font-size:16px}}
 @media(min-width:900px) and (max-height:840px){main{padding-top:6px;width:min(94%,136vh)}section{margin:5px 0 12px}.code pre{margin:5px 0}h2{padding:8px 14px}}
+
+header strong{display:flex;align-items:center;gap:8px}
