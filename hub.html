@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UndoAI 2.1 · All-in-One Workspace</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#090d12;--panel:#10161e;--card:#131b24;--line:#252e39;--mint:#61e0bc;--mint-dark:#07241d;--text:#e7edf5;--muted:#9ba9bb;--warn:#ffc471;--bad:#ff8a95}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px 'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+body{display:flex;flex-direction:column;overflow:hidden}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:#0c1118;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:700;letter-spacing:-0.6px;margin-right:8px}
+.brand svg{width:24px;height:24px;flex-shrink:0}
+.brand b{color:var(--mint)}
+.tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}
+button,input,textarea{font:inherit;color:var(--text);background:#151d27;border:1px solid #313c49;border-radius:8px;padding:7px 12px}
+button{cursor:pointer;font-weight:550;transition:background .15s,border-color .15s}
+button:hover{background:#1f2d3b;border-color:#445668}
+button:disabled{opacity:.45;cursor:default}
+.tab.active{background:#16302f;border-color:var(--mint);color:var(--mint)}
+.primary{background:var(--mint);color:var(--mint-dark);border-color:transparent;font-weight:650}
+.primary:hover{background:#8af3d4;border-color:transparent}
+.pill{display:inline-flex;align-items:center;gap:7px;font:12px Consolas,monospace;padding:6px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.dot.warn{background:var(--warn)}
+.subbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#0e141c;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.subbar[hidden]{display:none}
+.subbar code{font:12px Consolas,monospace;color:var(--mint);overflow-wrap:anywhere}
+.stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;overflow:auto;padding:24px}
+.view[hidden]{display:none}
+iframe.frame{flex:1;width:100%;height:100%;border:0;background:var(--bg)}
+iframe.frame[hidden]{display:none}
+.wrap{max-width:1160px;margin:0 auto}
+.hero{background:radial-gradient(ellipse at 85% 0%,#153f3a,transparent 60%),var(--panel);border:1px solid #2b4443;border-radius:14px;padding:24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.hero h1{margin:0 0 6px;font-size:26px;letter-spacing:-0.8px}
+.hero p{margin:0;color:var(--muted);max-width:62ch;line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:16px}
+.card p{margin:0;color:var(--muted);line-height:1.5;flex:1}
+.tag{font:11px Consolas,monospace;letter-spacing:1px;color:var(--mint);text-transform:uppercase}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:18px}
+.recent-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.recent-item:first-child{border-top:0}
+.recent-item small{display:block;color:var(--muted);font:12px Consolas,monospace}
+textarea{width:100%;min-height:84px;resize:vertical;font-family:inherit}
+pre{background:#0b1017;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font:13px/1.5 Consolas,monospace;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{background:var(--panel);color:var(--text);border:1px solid #354454;border-radius:14px;padding:22px;width:min(620px,94vw)}
+dialog::backdrop{background:#020509c4}
+.msg{font-size:13px;color:var(--mint)}
+.msg.err{color:var(--bad)}
+@media(max-width:780px){.topbar{padding:8px 10px}.view{padding:14px}}
+</style>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" stroke="#61e0bc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11"/><path d="M5 5L27 27M27 5L5 27"/></svg>
+    <span>Undo<b>AI</b> 2.1</span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="home">Hub</button>
+    <button class="tab" data-tab="watch">Watch Project</button>
+    <button class="tab" data-tab="demo-app">App Demo</button>
+    <button class="tab" data-tab="demo-shadow">Function Demo</button>
+    <button class="tab" data-tab="demo-ai">AI Review</button>
+    <button class="tab" data-tab="judge">Judge Lab</button>
+    <button class="tab" data-tab="generate">Check Generator</button>
+    <button class="tab" data-tab="sim">Offline Sim</button>
+  </nav>
+  <button class="pill" id="doctorBtn" title="Environment status"><span class="dot" id="doctorDot"></span><span id="doctorLabel">Checking…</span></button>
+  <button id="quitBtn">Quit</button>
+</header>
+
+<div class="subbar" id="watchBar" hidden>
+  <span class="tag" id="activeModeTag">WATCHING</span>
+  <code id="activePath">—</code>
+  <button id="changeFolderBtn">Change folder…</button>
+  <button id="reloadWatchBtn">Reload</button>
+</div>
+
+<main class="stage">
+  <section class="view" id="view-home">
+    <div class="wrap">
+      <div class="hero">
+        <div>
+          <h1>Test the edit. Then decide.</h1>
+          <p>Launch a guarded project watcher, run ShadowOS browser or QuickJS comparisons, generate acceptance checks for <code>.undoai-intent.json</code>, or test the Checkout Judge Lab from one local workspace.</p>
+        </div>
+        <div class="row">
+          <button class="primary" id="heroPickBtn">Choose Project Folder…</button>
+          <button id="heroJudgeBtn">Open Judge Lab →</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <span class="tag">Project Watch</span>
+          <h2>Snapshot Timeline &amp; Proposal Gate</h2>
+          <p>Monitors a project folder every 2s into external SQLite, flags risky edits, runs ShadowOS checks, and restores files atomically.</p>
+          <div class="row">
+            <input id="quickPath" placeholder="C:\path\to\project" style="flex:1;min-width:160px">
+            <button class="primary" id="quickWatchBtn">Watch</button>
+          </div>
+          <div class="msg" id="homeMsg"></div>
+        </article>
+
+        <article class="card">
+          <span class="tag">ShadowOS · Application</span>
+          <h2>Browser Journey Comparison</h2>
+          <p>Runs Fieldnotes storefront in offline headless Chromium, comparing 9 assertions and step screenshots before approving edits.</p>
+          <button class="primary" data-launch="demo-app">Launch App Demo</button>
+        </article>
+
+        <article class="card">
+          <span class="tag">ShadowOS · Function</span>
+          <h2>QuickJS WebAssembly Sandbox</h2>
+          <p>Evaluates baseline and proposed JS functions inside bounded worker-thread QuickJS contexts with 5 deterministic tests.</p>
+          <button class="primary" data-launch="demo-shadow">Launch Function Demo</button>
+        </article>
+
+        <article class="card">
+          <span class="tag">Checkout Lab &amp; AI</span>
+          <h2>Judge Lab &amp; Acceptance Generator</h2>
+          <p>Test the side-by-side Checkout Judge Lab, run local Ollama diff reviews, or compile English assertions into <code>.undoai-intent.json</code>.</p>
+          <div class="row">
+            <button data-launch="judge">Judge Lab</button>
+            <button data-launch="generate">Check Generator</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="box">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 style="margin:0;font-size:15px">Recent Watched Projects</h2>
+          <small id="storageNote" style="color:var(--muted);font:12px Consolas,monospace"></small>
+        </div>
+        <div id="recentList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-generate" hidden>
+    <div class="wrap">
+      <div class="box" style="margin-top:0">
+        <span class="tag">IntentGuard Studio</span>
+        <h1 style="margin:6px 0 8px;font-size:22px">Generate Application Acceptance Checks</h1>
+        <p style="color:var(--muted);margin-top:0">Write an explicit check (<code>After step 8, keep #paid text at ⦻750</code>) for deterministic offline parsing, or plain English to synthesize checks via your local Ollama model.</p>
+        <div class="row" style="margin-bottom:10px">
+          <input id="genFolder" placeholder="Project folder containing .undoai-intent.json (e.g. ./store)" style="flex:1;min-width:240px">
+          <button id="genPickBtn">Browse…</button>
+          <button id="genUseStoreBtn">Use ./store</button>
+        </div>
+        <textarea id="genInput" placeholder="After step 8, keep #paid text at ⦻750"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="genPreviewBtn">Preview Generated Checks</button>
+          <button id="genWriteBtn" hidden>Write to .undoai-intent.json</button>
+          <span class="msg" id="genMsg"></span>
+        </div>
+        <pre id="genOut" hidden></pre>
+      </div>
+    </div>
+  </section>
+
+  <iframe class="frame" id="watchFrame" title="UndoAI Workspace" hidden></iframe>
+  <iframe class="frame" id="judgeFrame" title="Checkout Judge Lab" hidden></iframe>
+  <iframe class="frame" id="simFrame" title="Browser Simulation" hidden></iframe>
+</main>
+
+<dialog id="doctorDlg">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0;font-size:18px">Environment Diagnostics</h2>
+    <button id="doctorClose">Close</button>
+  </div>
+  <pre id="doctorPre"></pre>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id)
+const token = location.hash.slice(1)
+let state = { mode: 'none', root: null, recent: [], doctor: null }
+let currentTab = 'home'
+let lastDraft = null
+
+async function api(route, method = 'GET', body) {
+  const headers = { Authorization: 'Bearer ' + token }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const r = await fetch(route, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw Error(data.error || 'Request failed (' + r.status + ')')
+  return data
+}
+
+function setMsg(el, text, isErr = false) {
+  el.textContent = text || ''
+  el.className = 'msg' + (isErr ? ' err' : '')
+}
+
+function updateDoctorUI(doc) {
+  if (!doc) return
+  const ok = doc.nodeOk && doc.playwrightReady && doc.quickjsReady && Boolean(doc.browser)
+  $('doctorDot').className = 'dot' + (ok ? '' : ' warn')
+  const aiTag = doc.ollama?.modelReady ? 'Ollama ready' : doc.ollama?.reachable ? 'Ollama no model' : 'Offline checks'
+  $('doctorLabel').textContent = (doc.browser ? doc.browser.kind : 'no browser') + ' · ' + aiTag
+  $('doctorPre').textContent = JSON.stringify(doc, null, 2)
+}
+
+function renderRecent() {
+  const host = $('recentList')
+  host.replaceChildren()
+  if (!state.recent?.length) {
+    const empty = document.createElement('p')
+    empty.style.color = 'var(--muted)'
+    empty.style.margin = '8px 0 0'
+    empty.textContent = 'No recently watched folders yet. Choose a folder above to get started.'
+    host.append(empty)
+    return
+  }
+  for (const item of state.recent) {
+    const row = document.createElement('div')
+    row.className = 'recent-item'
+    const meta = document.createElement('div')
+    const title = document.createElement('strong')
+    title.textContent = item.label || item.path
+    const sub = document.createElement('small')
+    sub.textContent = item.path
+    meta.append(title, sub)
+    const btn = document.createElement('button')
+    btn.textContent = 'Watch'
+    btn.onclick = () => startWatch(item.path, item.label)
+    row.append(meta, btn)
+    host.append(row)
+  }
+}
+
+function showTab(tab) {
+  currentTab = tab
+  for (const btn of document.querySelectorAll('.tab')) {
+    btn.classList.toggle('active', btn.dataset.tab === tab)
+  }
+  const isWorkspace = ['watch', 'demo-app', 'demo-shadow', 'demo-ai'].includes(tab)
+  $('view-home').hidden = tab !== 'home'
+  $('view-generate').hidden = tab !== 'generate'
+  $('watchFrame').hidden = !isWorkspace
+  $('judgeFrame').hidden = tab !== 'judge'
+  $('simFrame').hidden = tab !== 'sim'
+  $('watchBar').hidden = !isWorkspace
+  if (isWorkspace) {
+    $('activeModeTag').textContent = state.mode === 'watch' ? 'WATCHING' : 'SANDBOX DEMO'
+    $('activePath').textContent = state.root || 'No project selected'
+    $('changeFolderBtn').hidden = tab !== 'watch'
+  }
+  if (tab === 'judge' && !$('judgeFrame').getAttribute('src')) {
+    $('judgeFrame').src = '/judge/'
+  }
+  if (tab === 'sim' && !$('simFrame').getAttribute('src')) {
+    $('simFrame').src = '/sim'
+  }
+}
+
+function reloadWatchFrame() {
+  $('watchFrame').src = '/watch/?v=' + Date.now() + '#' + token
+}
+
+async function startWatch(folder, label) {
+  setMsg($('homeMsg'), 'Starting watcher…')
+  try {
+    const res = await api('/api/mode/watch', 'POST', { folder, label })
+    state.mode = res.mode
+    state.root = res.root
+    state.label = res.label
+    if (!$('genFolder').value) $('genFolder').value = res.root
+    setMsg($('homeMsg'), '')
+    reloadWatchFrame()
+    showTab('watch')
+    const fresh = await api('/api/hub-state')
+    state.recent = fresh.recent
+    renderRecent()
+  } catch (err) {
+    setMsg($('homeMsg'), err.message, true)
+  }
+}
+
+async function startDemo(kind, tab) {
+  setMsg($('homeMsg'), 'Preparing ' + kind + ' sandbox…')
+  try {
+    const res = await api('/api/mode/demo', 'POST', { kind })
+    state.mode = res.mode
+    state.root = res.root
+    state.label = res.label
+    setMsg($('homeMsg'), '')
+    reloadWatchFrame()
+    showTab(tab)
+  } catch (err) {
+    setMsg($('homeMsg'), err.message, true)
+  }
+}
+
+async function switchTab(tab) {
+  if (tab === 'demo-app') return startDemo('app', 'demo-app')
+  if (tab === 'demo-shadow') return startDemo('shadow', 'demo-shadow')
+  if (tab === 'demo-ai') return startDemo('ai', 'demo-ai')
+  if (tab === 'watch' && state.mode !== 'watch') {
+    showTab('home')
+    $('quickPath').focus()
+    setMsg($('homeMsg'), 'Enter or choose a project folder to start watching.')
+    return
+  }
+  showTab(tab)
+}
+
+for (const btn of document.querySelectorAll('.tab')) {
+  btn.onclick = () => switchTab(btn.dataset.tab)
+}
+for (const btn of document.querySelectorAll('[data-launch]')) {
+  btn.onclick = () => switchTab(btn.dataset.launch)
+}
+
+async function chooseFolderInto(callback) {
+  try {
+    const res = await api('/api/pick-folder', 'POST', {})
+    if (res.folder) await callback(res.folder)
+  } catch (err) {
+    setMsg($('homeMsg'), err.message, true)
+  }
+}
+
+$('heroPickBtn').onclick = () => chooseFolderInto(f => startWatch(f))
+$('changeFolderBtn').onclick = () => chooseFolderInto(f => startWatch(f))
+$('quickWatchBtn').onclick = () => startWatch($('quickPath').value.trim())
+$('reloadWatchBtn').onclick = reloadWatchFrame
+$('heroJudgeBtn').onclick = () => switchTab('judge')
+$('genPickBtn').onclick = () => chooseFolderInto(f => { $('genFolder').value = f })
+$('genUseStoreBtn').onclick = () => { $('genFolder').value = state.sampleStore || './store' }
+
+$('genPreviewBtn').onclick = async () => {
+  lastDraft = null
+  $('genWriteBtn').hidden = true
+  setMsg($('genMsg'), 'Generating checks…')
+  try {
+    const folder = $('genFolder').value.trim() || state.root || './store'
+    const res = await api('/api/generate', 'POST', { folder, instructions: $('genInput').value, write: false })
+    lastDraft = { folder, instructions: $('genInput').value }
+    $('genOut').hidden = false
+    $('genOut').textContent = JSON.stringify(res.added.length ? res.added : res.spec.tests, null, 2)
+    $('genWriteBtn').hidden = !res.added.length
+    setMsg($('genMsg'), res.added.length ? 'Preview ready (' + res.added.length + ' new check).' : 'Already covered in manifest.')
+  } catch (err) {
+    $('genOut').hidden = true
+    setMsg($('genMsg'), err.message, true)
+  }
+}
+
+$('genWriteBtn').onclick = async () => {
+  if (!lastDraft) return
+  setMsg($('genMsg'), 'Saving .undoai-intent.json…')
+  try {
+    const res = await api('/api/generate', 'POST', { ...lastDraft, write: true })
+    $('genWriteBtn').hidden = true
+    setMsg($('genMsg'), res.written ? 'Saved to .undoai-intent.json (backup .bak created).' : 'No changes written.')
+    if (state.mode === 'watch') reloadWatchFrame()
+  } catch (err) {
+    setMsg($('genMsg'), err.message, true)
+  }
+}
+
+$('doctorBtn').onclick = async () => {
+  $('doctorDlg').showModal()
+  try { updateDoctorUI(await api('/api/doctor')) } catch {}
+}
+$('doctorClose').onclick = () => $('doctorDlg').close()
+
+$('quitBtn').onclick = async () => {
+  try { await api('/api/shutdown', 'POST', {}) } catch {}
+  window.close()
+}
+
+;(async () => {
+  const boot = await api('/api/hub-state')
+  state = boot
+  $('storageNote').textContent = 'History store: ' + boot.storage
+  if (boot.root) $('genFolder').value = boot.root
+  updateDoctorUI(boot.doctor)
+  renderRecent()
+  if (boot.initialTab && boot.initialTab !== 'home') {
+    if (['watch', 'demo-app', 'demo-shadow', 'demo-ai'].includes(boot.initialTab)) reloadWatchFrame()
+    showTab(boot.initialTab)
+  } else {
+    showTab('home')
+  }
+})().catch(err => setMsg($('homeMsg'), err.message, true))
+</script>
+</body>
+</html>

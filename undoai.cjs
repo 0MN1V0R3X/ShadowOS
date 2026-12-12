@@ -5,7 +5,7 @@ const http=require('node:http')
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex')
 const skip=/^(\.|node_modules$|dist$|build$|target$|vendor$|coverage$|out$|__pycache__$|venv$)|secret|credential|password|private.key|^id_rsa|\.min\.|lock\.json$/i
 const source=/\.(js|jsx|svg|ts|tsx|mjs|cjs|css|scss|html?|vue|svelte|py|rs|go|java|cpp|c|h|md|txt|json|yaml|yml|toml|sql|rb|php|kt|swift|cs|dart)$/i
-function start(folder,storage,label='Project watch'){
+function start(folder,storage,label='Project watch',options={}){
  const root=fs.realpathSync(folder)
  if(!fs.statSync(root).isDirectory()||root===path.parse(root).root||root===require('os').homedir())throw Error('Select a specific project directory.')
  const dir=path.resolve(storage,hash(root).slice(0,24))
@@ -150,64 +150,73 @@ function start(folder,storage,label='Project watch'){
  })
  }
  scan()
- const token=crypto.randomBytes(32).toString('hex')
- let host
- const server=http.createServer(async(req,res)=>{
+ const token=options.token||crypto.randomBytes(32).toString('hex')
+ let host=options.host||''
+ const csp=options.embedded
+  ?"default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"
+  :"default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+ async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
- res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+ res.setHeader('Content-Security-Policy',csp)
  function send(status,obj){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  if(req.headers.host!==host)return send(403,{})
- if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});return res.end(page)}
+ const reqPath=req.url.split('?')[0]
+ if(reqPath==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});return res.end(page)}
  if(req.headers.authorization!=='Bearer '+token)return send(403,{})
  try{
  if(req.method==='POST'&&req.headers.origin==='http://'+host){
- const runCheck=req.url.match(/^\/shadow\/(\d+)$/)
+ const runCheck=reqPath.match(/^\/shadow\/(\d+)$/)
  if(runCheck){
  const item=proposal(+runCheck[1])
  scan()
  if(!item||db.prepare('SELECT body FROM state WHERE file=?').get(item.file)?.body!==item.old)throw Error('Proposal is stale.')
  return send(200,await guard.test(item))
  }
- const aiRoute=req.url.match(/^\/(preview|review)\/(event|proposal)\/(\d+)$/)
+ const aiRoute=reqPath.match(/^\/(preview|review)\/(event|proposal)\/(\d+)$/)
  if(aiRoute){
  const proposed=aiRoute[2]==='proposal'
  const item=(proposed?proposal:event)(+aiRoute[3])
  if(!item||proposed&&item.status!=='Pending')throw Error('Change unavailable')
  return send(200,await require('./ai.cjs')[aiRoute[1]](item,proposed))
  }
- if(req.url==='/submit'){
+ if(reqPath==='/submit'){
  let raw='';req.setEncoding('utf8')
  for await(const part of req){raw+=part;if(raw.length>2000000)throw Error('Proposal too large')}
  return send(200,{id:submit(JSON.parse(raw))})
  }
- const decision=req.url.match(/^\/(approve|reject)\/(\d+)$/)
+ const decision=reqPath.match(/^\/(approve|reject)\/(\d+)$/)
  if(decision){decide(+decision[2],decision[1]==='approve');return send(200,{ok:true})}
  }
- const pictures=req.url.match(/^\/pictures\/(\d+)$/)
+ const pictures=reqPath.match(/^\/pictures\/(\d+)$/)
  if(pictures&&req.method==='GET'){
  const q=proposal(+pictures[1])
  return send(200,q?.status==='Pending'?guard.pictures(q):[])
  }
- const check=req.url.match(/^\/guard\/(\d+)$/)
+ const check=reqPath.match(/^\/guard\/(\d+)$/)
  if(check&&req.method==='GET'){
  const q=proposal(+check[1])
  if(q?.status!=='Pending')return send(409,{error:'This proposal has been resolved.'})
  return send(200,guard.info(q))
  }
- const detail=req.url.match(/^\/proposal\/(\d+)$/)
+ const detail=reqPath.match(/^\/proposal\/(\d+)$/)
  if(detail){const q=proposal(+detail[1]);return send(200,{...analyse(q),guard:guard.info(q)})}
- if(req.url==='/state'&&req.method==='GET')return send(200,{root,run,count,ignored,warning,guarded:guard.enabled,queue:db.prepare("SELECT id,file,agent,status FROM proposals WHERE status='Pending' ORDER BY id DESC").all(),events:summary()})
- const m=req.url.match(/^\/(event|restore)\/(\d+)$/)
+ if(reqPath==='/state'&&req.method==='GET')return send(200,{root,run,count,ignored,warning,guarded:guard.enabled,queue:db.prepare("SELECT id,file,agent,status FROM proposals WHERE status='Pending' ORDER BY id DESC").all(),events:summary()})
+ const m=reqPath.match(/^\/(event|restore)\/(\d+)$/)
  if(m&&m[1]==='event'&&req.method==='GET')return send(200,analyse(event(+m[2])))
  if(m&&m[1]==='restore'&&req.method==='POST'&&req.headers.origin==='http://'+host){restore(+m[2]);return send(200,{ok:true})}
  send(404,{})
  }catch(e){send(409,{error:e.message})}
- })
+ }
  const timer=setInterval(()=>{try{scan()}catch(e){warning=e.message}},2000)
- server.on('close',()=>{clearInterval(timer);db.close()})
+ function close(){clearInterval(timer);try{db.close()}catch{}}
+ if(options.listen===false){
+ return Promise.resolve({url:host?'http://'+host+'/#'+token:'',handler,setHost(h){host=h},close,scan,dir})
+ }
+ const server=http.createServer(handler)
+ server.on('close',close)
  return new Promise(resolve=>server.listen(0,'127.0.0.1',()=>{
  host='127.0.0.1:'+server.address().port
- resolve({url:'http://'+host+'/#'+token,server,scan,dir})
+ resolve({url:'http://'+host+'/#'+token,server,close,scan,dir})
  }))
 }
 module.exports=start

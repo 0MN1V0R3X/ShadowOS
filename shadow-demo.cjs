@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),start=require('./undoai.cjs')
-async function demo(){
+async function demo(startOptions){
  const dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'undoai-shadow-')),root=path.join(dir,'shop')
  fs.mkdirSync(root)
  const file='checkout.js'
@@ -23,9 +23,18 @@ export function buttonColor() {
  const contract={file,intent:'Change the buy button to teal. Preserve totals, discounts and the zero floor.',tests}
  fs.writeFileSync(path.join(root,file),before)
  fs.writeFileSync(path.join(root,'.undoai-intent.json'),JSON.stringify(contract,null,2))
- const app=await start(root,dir,'ShadowOS demo')
- const u=new URL(app.url)
+ const app=await start(root,dir,'ShadowOS demo',startOptions)
+ const u=new URL(app.url||'http://127.0.0.1/#')
  async function api(route,body){
+ if(app.handler){
+  const host=startOptions?.host||u.host,token=u.hash.slice(1)||startOptions?.token||''
+  let status=200,raw=''
+  const req=require('node:stream').Readable.from(body!==undefined?[JSON.stringify(body)]:[])
+  req.url='/'+route;req.method='POST';req.headers={host,origin:'http://'+host,authorization:'Bearer '+token}
+  const res={setHeader(){},writeHead(s){status=s},end(chunk){raw=chunk?String(chunk):''}}
+  await app.handler(req,res)
+  return {status,data:JSON.parse(raw||'{}')}
+ }
  const r=await fetch(u.origin+'/'+route,{method:'POST',headers:{origin:u.origin,authorization:'Bearer '+u.hash.slice(1)},body:JSON.stringify(body)})
  return {status:r.status,data:await r.json()}
  }

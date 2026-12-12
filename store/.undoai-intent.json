@@ -69,7 +69,7 @@
       "name": "Subtotal",
       "at": 2,
       "selector": "#total",
-      "expect": "Ħ850",
+      "expect": "⦻850",
       "read": "text",
       "preserve": true
     },
@@ -77,7 +77,7 @@
       "name": "Coupon applied",
       "at": 5,
       "selector": "#saving",
-      "expect": "−Ħ100",
+      "expect": "−⦻100",
       "read": "text",
       "preserve": true
     },
@@ -85,7 +85,7 @@
       "name": "Discounted price",
       "at": 5,
       "selector": "#total",
-      "expect": "Ħ750",
+      "expect": "⦻750",
       "read": "text",
       "preserve": true
     },
@@ -117,7 +117,7 @@
       "name": "Final amount",
       "at": 8,
       "selector": "#paid",
-      "expect": "Ħ750",
+      "expect": "⦻750",
       "read": "text",
       "preserve": true
     }

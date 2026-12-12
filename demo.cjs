@@ -1,14 +1,15 @@
 const fs=require('node:fs'),path=require('node:path'),start=require('./undoai.cjs')
-async function demo(){
+async function demo(startOptions){
  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'undoai-review-')),root=path.join(dir,'shop')
  fs.mkdirSync(root)
  const cart=path.join(root,'cart.js')
  fs.writeFileSync(cart,'export function total(items) {\n  const subtotal = items.reduce((sum,item) => sum + item.price, 0)\n  return subtotal;\n}')
- const app=await start(root,dir,'Checkout demo')
+ const app=await start(root,dir,'Checkout demo',startOptions)
  fs.writeFileSync(path.join(root,'theme.css'),'.buy { color: teal; }')
  app.scan()
  fs.writeFileSync(cart,fs.readFileSync(cart,'utf8').replace('return subtotal;', 'return 0;'))
  app.scan()
+ if(startOptions?.listen===false)return {app,root,dir}
  console.log('Private dashboard',app.url,'\nScratch folder',dir)
  if(process.argv.includes('--test')){
  try{
@@ -28,4 +29,5 @@ async function demo(){
  }finally{app.server.close()}
  }else if(process.platform==='win32')require('child_process').spawn('explorer.exe',[app.url],{windowsHide:true}).unref()
 }
-demo().catch(e=>{console.error(e);process.exitCode=1})
+module.exports=demo
+if(require.main===module)demo().catch(e=>{console.error(e);process.exitCode=1})

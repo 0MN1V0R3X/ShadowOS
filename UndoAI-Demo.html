@@ -180,7 +180,7 @@ async function update(force=false){
  $('reviews').textContent='Review queue  ·  '+state.queue.length
  if(state.demo){
  $('demo').hidden=false
- $('check').textContent=state.passed?'✓ Checkout passed · ₹850':'✕ Checkout failed · ₹0 instead of ₹850'
+ $('check').textContent=state.passed?'✓ Checkout passed · ⦻850':'✕ Checkout failed · ⦻0 instead of ⦻850'
  $('check').style.color=state.passed?'#70edbe':'#ff939e'
  $('hint').textContent=state.passed?'Select the cart restore to replay the regression.':'Select cart.ts and restore the previous total.'
  }

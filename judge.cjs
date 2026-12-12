@@ -6,26 +6,14 @@ const demo = require('./app-demo.cjs')
 const generate = require('./intent-generate.cjs')
 const ai = require('./ai.cjs')
 
-const sessions = new Map()
-const hosted = Boolean(process.env.FEATHERLESS_API_KEY && process.env.FEATHERLESS_MODEL)
-let budget = 12
-setInterval(() => { budget = 12 }, 60000).unref()
-
 async function dispose(work) {
   if (!work) return
-  await new Promise(resolve => work.app.server.close(resolve))
+  if (work.app.close && !work.app.server) work.app.close()
+  else if (work.app.server) await new Promise(resolve => work.app.server.close(resolve))
   const dir = path.dirname(work.root)
   if (path.dirname(dir) === require('node:os').tmpdir() && path.basename(dir).startsWith('undoai-store-'))
     fs.rmSync(dir, {recursive:true, force:true, maxRetries:3})
 }
-setInterval(async () => {
-  for (const [key, session] of sessions) {
-    if (!session.busy && Date.now() - session.last > 900000) {
-      sessions.delete(key)
-      await dispose(session.work).catch(console.error)
-    }
-  }
-}, 30000).unref()
 
 async function featherless(prompt, input) {
   if (!hosted) throw Error('Set FEATHERLESS_API_KEY and FEATHERLESS_MODEL to enable hosted inference.')
@@ -107,56 +95,91 @@ async function action(session, route, input) {
   throw Error('Unknown action')
 }
 
-let origin
-const server = http.createServer(async (req,res)=>{
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-  res.setHeader('X-Content-Type-Options','nosniff')
-  res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Cache-Control','no-store')
-  const send = (status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
-  if ('http://'+req.headers.host !== origin) return send(403,{})
+function createJudge(options = {}) {
+  const sessions = new Map()
+  const hosted = Boolean(process.env.FEATHERLESS_API_KEY && process.env.FEATHERLESS_MODEL)
+  let budget = 12
+  let origin = options.origin || ''
+  const budgetTimer = setInterval(() => { budget = 12 }, 60000)
+  budgetTimer.unref()
+  const expiryTimer = setInterval(async () => {
+    for (const [key, session] of sessions) {
+      if (!session.busy && Date.now() - session.last > 900000) {
+        sessions.delete(key)
+        await dispose(session.work).catch(console.error)
+      }
+    }
+  }, 30000)
+  expiryTimer.unref()
+  const csp = options.embedded
+    ? "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+    : "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
   const files = new Map([['/',['judge.html','text/html']],['/judge.js',['judge.js','text/javascript']],['/judge.css',['judge.css','text/css']]])
-  if (req.method === 'GET' && files.has(req.url)) {
-    const [name,type] = files.get(req.url)
-    res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
-    return res.end(fs.readFileSync(path.join(__dirname,name)))
-  }
-  if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') return send(403,{})
-  const key = req.headers.authorization?.slice(7)
-  let session = sessions.get(key)
-  if (session?.busy) return send(409,{error:'Wait for the current run.'})
-  if (!session && req.url !== '/reset') return send(401,{error:'Session expired. Reset to restart.'})
-  if (!session && sessions.size >= 8) return send(429,{error:'Demo session limit reached.'})
-  if (['/review','/generate','/bad','/good','/reset'].includes(req.url) && --budget < 0) return send(429,{error:'Try again in one minute.'})
-  const token = session ? key : crypto.randomUUID()
-  session ||= {}
-  sessions.set(token,session)
-  session.busy = true
-  try {
-    let raw = ''
-    req.setEncoding('utf8')
-    for await (const chunk of req) {
-      raw += chunk
-      if (raw.length > 4096) return send(413,{error:'Request too large'})
+  async function handler(req,res){
+    res.setHeader('Content-Security-Policy',csp)
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('Cache-Control','no-store')
+    const send = (status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
+    if ('http://'+req.headers.host !== origin) return send(403,{})
+    const reqPath = req.url.split('?')[0]
+    if (req.method === 'GET' && files.has(reqPath)) {
+      const [name,type] = files.get(reqPath)
+      res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
+      return res.end(fs.readFileSync(path.join(__dirname,name)))
     }
-    if (req.url === '/reset') {
-      await dispose(session.work)
-      session.work = await demo()
-      session.event = session.draft = null
-      const {before,bad,good} = session.work
-      return send(200,{token,hosted,before,bad,good})
+    if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') return send(403,{})
+    const key = req.headers.authorization?.slice(7)
+    let session = sessions.get(key)
+    if (session?.busy) return send(409,{error:'Wait for the current run.'})
+    if (!session && reqPath !== '/reset') return send(401,{error:'Session expired. Reset to restart.'})
+    if (!session && sessions.size >= 8) return send(429,{error:'Demo session limit reached.'})
+    if (['/review','/generate','/bad','/good','/reset'].includes(reqPath) && --budget < 0) return send(429,{error:'Try again in one minute.'})
+    const token = session ? key : crypto.randomUUID()
+    session ||= {}
+    sessions.set(token,session)
+    session.busy = true
+    try {
+      let raw = ''
+      req.setEncoding('utf8')
+      for await (const chunk of req) {
+        raw += chunk
+        if (raw.length > 4096) return send(413,{error:'Request too large'})
+      }
+      if (reqPath === '/reset') {
+        await dispose(session.work)
+        session.work = await demo()
+        session.event = session.draft = null
+        const {before,bad,good} = session.work
+        return send(200,{token,hosted,before,bad,good})
+      }
+      if (reqPath === '/generate') session.draft = null
+      send(200,await action(session,reqPath,JSON.parse(raw)))
+    } catch(error) {
+      send(400,{error:error.message})
+    } finally {
+      session.busy = false
+      session.last = Date.now()
     }
-    if (req.url === '/generate') session.draft = null
-    send(200,await action(session,req.url,JSON.parse(raw)))
-  } catch(error) {
-    send(400,{error:error.message})
-  } finally {
-    session.busy = false
-    session.last = Date.now()
   }
-})
-server.listen(Number(process.env.PORT || 4277),'127.0.0.1',()=>{
-  origin = 'http://127.0.0.1:'+server.address().port
-  console.log(origin)
-})
+  async function disposeAll() {
+    clearInterval(budgetTimer)
+    clearInterval(expiryTimer)
+    for (const [key, session] of [...sessions]) {
+      sessions.delete(key)
+      await dispose(session.work).catch(() => {})
+    }
+  }
+  return { handler, setOrigin(value) { origin = value }, disposeAll }
+}
+module.exports = createJudge
+if (require.main === module) {
+  const app = createJudge()
+  const server = http.createServer(app.handler)
+  server.listen(Number(process.env.PORT || 4277),'127.0.0.1',()=>{
+    const origin = 'http://127.0.0.1:'+server.address().port
+    app.setOrigin(origin)
+    console.log(origin)
+  })
+}
 

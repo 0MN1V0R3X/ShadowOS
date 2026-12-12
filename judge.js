@@ -21,19 +21,10 @@ function code(id,source) {
     el(id).append(row)
   }
 }
-function price(target,value) {
-  target.replaceChildren()
-  if (value?.startsWith('Ħ')) {
-    const mark = document.createElement('span')
-    mark.className = 'cur'
-    mark.textContent = 'Ħ'
-    target.append(mark,value.slice(1))
-  } else target.textContent = value ?? '—'
-}
 function render(report,version,label,heading) {
   const receipt = report.rows.find(row=>row.selector==='#paid')
-  price(el('original'),receipt?.base.value)
-  price(el('price'),(version==='before'?receipt?.base:receipt?.next)?.value)
+  el('original').textContent = receipt?.base.value ?? '—'
+  el('price').textContent = (version==='before'?receipt?.base:receipt?.next)?.value ?? '—'
   el('label').textContent = label
   el('heading').textContent = heading
   el('preview').classList.toggle('error',version!=='before' && !report.passed)
@@ -45,7 +36,7 @@ function render(report,version,label,heading) {
   code('change',versions[version])
 }
 async function request(id) {
-  const response = await fetch('/'+id,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+  const response = await fetch(id,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({provider:el('provider').value,text:el('text').value})})
   const data = await response.json()
   if (!response.ok) throw Error(data.error || 'Request failed')
@@ -75,7 +66,7 @@ async function run(id) {
       } else {
         broken = data
         render(data,'bad','AI’s checkout','AI’s code')
-        if (!data.passed && el('price').textContent==='Ħ0')
+        if (!data.passed && el('price').textContent==='⦻0')
           show('good','UndoAI caught a free checkout.','Try the fix →')
         else show('reset','Check the results below.','Start over')
       }
