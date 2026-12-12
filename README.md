@@ -1,0 +1,63 @@
+# UndoAI Native Companion
+
+Use Node.js 24 or newer. No npm install. On Windows extract all files together and double-click Start-UndoAI.cmd, then paste a project folder. Or run
+
+    node undoai.cjs "C:\path\to\project" "Checkout refactor"
+
+Open the printed private loopback URL. Keep the terminal open. Ctrl+C stops tracking. Start again with the same path to resume. Each launch gets a session ID. Anyone with the local URL and access to your machine can read and restore snapshots. Keep it private.
+
+## Demo in a scratch project
+
+Create a folder containing cart.ts with 'return subtotal;' before launching. After startup change that line to 'return 0;' and create theme.css. Wait four seconds. Choose cart.ts and restore it. Show the repaired file and unaffected theme. Select Restore to reverse the recovery. Delete theme.css and wait for its deletion event, then recover it.
+
+## Scope
+
+Every two seconds the companion reads supported UTF-8 source and text files recursively. It records all writers together. Fast saves can merge. Renames appear as deletion and creation. Offline events show net changes since shutdown. The dashboard shows the newest 150 events and exports metadata. Only the newest event per file can be reversed. Stop all writers before restoring. Disk checks reduce conflicts but concurrent writes can race. Requires existing parent directories. File contents only, no permissions, directory trees, external actions or database rollback.
+
+Use trusted backed-up projects. Hidden paths, typical generated folders, links, common secret filenames, binary files and files over 256 KiB are skipped. See skip and source in undoai.cjs for exact coverage. Git ignore rules are not applied. Max 4,000 supported files and 32 MiB total source content.
+
+History includes plaintext source code and may include secrets. It grows until manually removed. The exact history folder is printed on startup. After stopping UndoAI, deleting that specific history folder permanently discards the snapshots. Browser-only UndoAI.html sessions are separate.
+
+Run node test.cjs from a scratch directory for the integration tests. Test fixtures are retained there.
+## Proposal review
+
+Launch the native companion with a session label such as "Codex checkout". Direct saves from any editor are observed after the fact. For approval before writing, have the agent prepare the complete replacement in a separate scratch folder. From the watched project root run, adjusting paths as needed
+
+    node C:\UndoAI\propose.cjs Codex src/cart.ts C:\scratch\replacement.ts C:\scratch\review.json
+
+Use Import proposal on the dashboard. Review the complete diff and approve or reject. Only existing tracked files can be proposed. The companion checks the original content again at approval. Rejected proposals leave the file untouched. Pending proposals survive restart. Agent labels are self-reported. Review JSON and SQLite include plaintext originals and replacements. Keep these private.
+
+Flags are local heuristics for deletion, empty output, size reductions, sensitive filenames and new return-zero statements. Possible references list up to ten files containing the filename stem. Neither analysis understands program semantics.
+
+## Phase 5 dashboard
+
+Open UndoAI-Demo.html for a repeatable browser-only simulation. No files are touched. Restore cart.ts, see the simulated checkout total change to 850 rupees, and review the theme proposal. Replay resets the entire demo. The simulated total uses known snapshot matching and sample prices. It never executes project code.
+
+Start-UndoAI.cmd opens the live version for your selected project. Stop any previous companion first. Scrub the timeline to inspect snapshots without modifying files. Time runs from left to right in event order. Bar height represents absolute net byte change on a logarithmic scale. Colors indicate risk rules or restores. Filter by session, filename, flagged events or restores. The first and last differing lines bound the highlighted region, so unchanged interior lines may be highlighted. Sessions are limited to the most recent 150 events in the dashboard.
+
+## Local AI review
+
+Windows quick start: run Ollama with granite4.2:8b installed. Double-click AI-Demo.cmd to launch a real companion in a newly generated scratch project under the system temporary folder. Select cart.js, choose AI review, inspect the excerpts and choose Run local review. Compare the recommendation with the diff. Restore the file yourself and verify that theme.css remains. Stop the server with Ctrl+C. Each launch creates a new folder. The browser-only HTML simulation does not call a model.
+
+For your own project use Start-UndoAI.cmd. For another installed local model supporting JSON schemas, set UNDOAI_MODEL to its full tag before launching. The companion contacts only Ollama at 127.0.0.1 port 11434 for inference. Trust your local service and model configuration. No API key. AI review is optional. The rest of the dashboard works without Ollama.
+
+The preview includes the relative path and excerpts from both snapshots. Omitted context, instructions embedded in code and model errors can affect the result. Never treat the recommendation as authorization. No commands or generated code run. Reviews are stored in tab memory only. Model requests time out after three minutes.
+
+Run node demo.cjs --test for the live model smoke test.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  F[Project files] -->|2 second scans| N[Node companion]
+  N --> S[(Local SQLite)]
+  S --> N
+  P[Proposal JSON] --> D[Browser dashboard]
+  D <-->|Loopback HTTP| N
+  N <-->|Optional excerpts and advice| O[Local Ollama]
+  D -->|Human approval or restore| C[Check current contents]
+  C -->|Match| F
+  C -->|Conflict| B[Block write]
+```
+
+The Node companion performs disk checks. The standalone simulation is separate. Open index.html in the full repository for the product page and walkthrough.
