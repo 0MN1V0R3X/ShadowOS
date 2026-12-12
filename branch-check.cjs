@@ -65,7 +65,7 @@ function observations(report, file, tree) {
   return rows
 }
 
-async function compare(argv, signal) {
+async function compare(argv, signal, observer = {}) {
   const controller = new AbortController()
   const interrupt = () => controller.abort()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'undoai-check-'))
@@ -85,6 +85,7 @@ async function compare(argv, signal) {
     const folder = path.posix.dirname(testPath)
     if (changed.some(f => f === testPath || f.startsWith(folder+'/') || /(^|\/)(tests?|e2e|fixtures?|test-utils|playwright)(\/|\.config\.)/.test(f))) throw Error('Test, fixture or configuration changed. Select revisions with common test inputs.')
     for (const side of ['base','candidate']) {
+      observer.progress?.(side === 'base' ? 'Checking the earlier version' : 'Checking your change')
       const checkout = path.join(dir,side)
       const tree = path.join(checkout,opts.project)
       git(root,'worktree','add','--quiet','--detach',checkout,summary[side])
@@ -139,7 +140,8 @@ async function compare(argv, signal) {
     process.off('SIGTERM',interrupt)
   }
   fs.writeFileSync(path.join(dir,'summary.json'),JSON.stringify(summary,null,2))
-  console.log(JSON.stringify(summary,null,2))
+  if (observer.result) observer.result(summary)
+  else console.log(JSON.stringify(summary,null,2))
   return summary.exitCode
 }
 module.exports = compare

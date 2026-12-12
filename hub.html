@@ -52,6 +52,18 @@ dialog::backdrop{background:#020509c4}
 .msg{font-size:13px;color:var(--mint)}
 .msg.err{color:var(--bad)}
 @media(max-width:780px){.topbar{padding:8px 10px}.view{padding:14px}}
+
+.guided{max-width:830px;margin:clamp(20px,6vh,70px) auto;padding:0 clamp(16px,3vw,42px) 40px;width:100%;box-sizing:border-box}
+.guided h1{font-size:clamp(36px,5vw,58px);letter-spacing:-.055em;line-height:1.05;margin:0 0 12px}
+.guided .intro{color:var(--muted);font-size:18px;margin-bottom:26px}
+.guided .box{padding:24px;border-radius:16px}.guided h2{margin:0 0 12px}
+.guided summary,#toolsMenu summary{cursor:pointer;padding:8px 0}.guided details{margin:10px 0;color:var(--muted)}
+.guided input,.guided select,.guided textarea{max-width:100%;margin:6px 0}
+.guided select{background:#171f29;color:#fff;padding:8px;border-radius:6px}
+.guided form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.guided label{display:grid}
+.guided pre{white-space:pre-wrap;overflow-wrap:anywhere}.guided ul{padding-left:20px;line-height:1.6}
+#toolsMenu{position:relative}#toolsMenu .toolmenu{position:absolute;z-index:20;top:100%;left:0;display:grid;gap:4px;background:#151d26;border:1px solid #41515e;padding:10px;width:180px;border-radius:10px}
+.topbar{position:relative;z-index:5}.guided [hidden]{display:none!important}
 </style>
 <body>
 <header class="topbar">
@@ -60,7 +72,7 @@ dialog::backdrop{background:#020509c4}
     <span>Undo<b>AI</b> 2.1</span>
   </div>
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="home">Hub</button>
+    <button class="tab active" data-tab="home">Check my changes</button><details id="toolsMenu"><summary>More tools</summary><div class="toolmenu">
     <button class="tab" data-tab="watch">Watch Project</button>
     <button class="tab" data-tab="demo-app">App Demo</button>
     <button class="tab" data-tab="demo-shadow">Function Demo</button>
@@ -68,8 +80,7 @@ dialog::backdrop{background:#020509c4}
     <button class="tab" data-tab="judge">Judge Lab</button>
     <button class="tab" data-tab="generate">Check Generator</button>
     <button class="tab" data-tab="sim">Offline Sim</button>
-  </nav>
-  <button class="pill" id="doctorBtn" title="Environment status"><span class="dot" id="doctorDot"></span><span id="doctorLabel">Checking…</span></button>
+    <button id="doctorBtn"><span id="doctorDot"></span>Environment details</button><span id="doctorLabel" hidden></span></div></details></nav>
   <button id="quitBtn">Quit</button>
 </header>
 
@@ -82,63 +93,8 @@ dialog::backdrop{background:#020509c4}
 
 <main class="stage">
   <section class="view" id="view-home">
-    <div class="wrap">
-      <div class="hero">
-        <div>
-          <h1>Test the edit. Then decide.</h1>
-          <p>Launch a guarded project watcher, run ShadowOS browser or QuickJS comparisons, generate acceptance checks for <code>.undoai-intent.json</code>, or test the Checkout Judge Lab from one local workspace.</p>
-        </div>
-        <div class="row">
-          <button class="primary" id="heroPickBtn">Choose Project Folder…</button>
-          <button id="heroJudgeBtn">Open Judge Lab →</button>
-        </div>
-      </div>
-
-      <div class="grid">
-        <article class="card">
-          <span class="tag">Project Watch</span>
-          <h2>Snapshot Timeline &amp; Proposal Gate</h2>
-          <p>Monitors a project folder every 2s into external SQLite, flags risky edits, runs ShadowOS checks, and restores files atomically.</p>
-          <div class="row">
-            <input id="quickPath" placeholder="C:\path\to\project" style="flex:1;min-width:160px">
-            <button class="primary" id="quickWatchBtn">Watch</button>
-          </div>
-          <div class="msg" id="homeMsg"></div>
-        </article>
-
-        <article class="card">
-          <span class="tag">ShadowOS · Application</span>
-          <h2>Browser Journey Comparison</h2>
-          <p>Runs Fieldnotes storefront in offline headless Chromium, comparing 9 assertions and step screenshots before approving edits.</p>
-          <button class="primary" data-launch="demo-app">Launch App Demo</button>
-        </article>
-
-        <article class="card">
-          <span class="tag">ShadowOS · Function</span>
-          <h2>QuickJS WebAssembly Sandbox</h2>
-          <p>Evaluates baseline and proposed JS functions inside bounded worker-thread QuickJS contexts with 5 deterministic tests.</p>
-          <button class="primary" data-launch="demo-shadow">Launch Function Demo</button>
-        </article>
-
-        <article class="card">
-          <span class="tag">Checkout Lab &amp; AI</span>
-          <h2>Judge Lab &amp; Acceptance Generator</h2>
-          <p>Test the side-by-side Checkout Judge Lab, review code with Ollama or your configured Gemini fallback, or compile English assertions into <code>.undoai-intent.json</code>.</p>
-          <div class="row">
-            <button data-launch="judge">Judge Lab</button>
-            <button data-launch="generate">Check Generator</button>
-          </div>
-        </article>
-      </div>
-
-      <div class="box">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <h2 style="margin:0;font-size:15px">Recent Watched Projects</h2>
-          <small id="storageNote" style="color:var(--muted);font:12px Consolas,monospace"></small>
-        </div>
-        <div id="recentList"></div>
-      </div>
-    </div>
+    <!--CHECK_HOME-->
+    <div id="homeMsg" role="status"></div>
   </section>
 
   <section class="view" id="view-generate" hidden>
@@ -206,33 +162,7 @@ function updateDoctorUI(doc) {
   $('doctorPre').textContent = JSON.stringify(doc, null, 2)
 }
 
-function renderRecent() {
-  const host = $('recentList')
-  host.replaceChildren()
-  if (!state.recent?.length) {
-    const empty = document.createElement('p')
-    empty.style.color = 'var(--muted)'
-    empty.style.margin = '8px 0 0'
-    empty.textContent = 'No recently watched folders yet. Choose a folder above to get started.'
-    host.append(empty)
-    return
-  }
-  for (const item of state.recent) {
-    const row = document.createElement('div')
-    row.className = 'recent-item'
-    const meta = document.createElement('div')
-    const title = document.createElement('strong')
-    title.textContent = item.label || item.path
-    const sub = document.createElement('small')
-    sub.textContent = item.path
-    meta.append(title, sub)
-    const btn = document.createElement('button')
-    btn.textContent = 'Watch'
-    btn.onclick = () => startWatch(item.path, item.label)
-    row.append(meta, btn)
-    host.append(row)
-  }
-}
+function renderRecent(){updateHomeButton()}
 
 function showTab(tab) {
   currentTab = tab
@@ -302,9 +232,7 @@ async function switchTab(tab) {
   if (tab === 'demo-shadow') return startDemo('shadow', 'demo-shadow')
   if (tab === 'demo-ai') return startDemo('ai', 'demo-ai')
   if (tab === 'watch' && state.mode !== 'watch') {
-    showTab('home')
-    $('quickPath').focus()
-    setMsg($('homeMsg'), 'Enter or choose a project folder to start watching.')
+    await chooseFolderInto(f=>startWatch(f))
     return
   }
   showTab(tab)
@@ -326,11 +254,8 @@ async function chooseFolderInto(callback) {
   }
 }
 
-$('heroPickBtn').onclick = () => chooseFolderInto(f => startWatch(f))
 $('changeFolderBtn').onclick = () => chooseFolderInto(f => startWatch(f))
-$('quickWatchBtn').onclick = () => startWatch($('quickPath').value.trim())
 $('reloadWatchBtn').onclick = reloadWatchFrame
-$('heroJudgeBtn').onclick = () => switchTab('judge')
 $('genPickBtn').onclick = () => chooseFolderInto(f => { $('genFolder').value = f })
 $('genUseStoreBtn').onclick = () => { $('genFolder').value = state.sampleStore || './store' }
 
@@ -376,13 +301,14 @@ $('quitBtn').onclick = async () => {
   window.close()
 }
 
+/*CHECK_SCRIPT*/
 ;(async () => {
   const boot = await api('/api/hub-state')
   state = boot
-  $('storageNote').textContent = 'History store: ' + boot.storage
   if (boot.root) $('genFolder').value = boot.root
   updateDoctorUI(boot.doctor)
   renderRecent()
+  followJob().catch(err=>notice(err.message))
   if (boot.initialTab && boot.initialTab !== 'home') {
     if (['watch', 'demo-app', 'demo-shadow', 'demo-ai'].includes(boot.initialTab)) reloadWatchFrame()
     showTab(boot.initialTab)

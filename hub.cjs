@@ -71,6 +71,9 @@ async function startHub(options = {}) {
   const recentFile = path.join(storage, 'recent.json')
   const token = options.token || crypto.randomBytes(32).toString('hex')
   const hubHtml = fs.readFileSync(path.join(__dirname, 'hub.html'), 'utf8')
+    .replace('<!--CHECK_HOME-->',()=>fs.readFileSync(path.join(__dirname,'check-home.html'),'utf8'))
+    .replace('/*CHECK_SCRIPT*/',()=>fs.readFileSync(path.join(__dirname,'check-home.js'),'utf8'))
+  const checks = require('./project-check.cjs')(rememberRecent)
   const simHtml = fs.readFileSync(path.join(__dirname, 'UndoAI-Demo.html'), 'utf8')
 
   let host = ''
@@ -192,6 +195,7 @@ async function startHub(options = {}) {
     if (req.method === 'POST' && req.headers.origin !== 'http://' + host) return sendJson(res, 403, {})
 
     try {
+      if (reqPath.startsWith('/api/check/') && req.method === 'POST') return sendJson(res,200,await checks.action(reqPath.slice(11),await readBody(req)))
       if (reqPath === '/api/hub-state' && req.method === 'GET') {
         return sendJson(res, 200, {
           initialTab: options.initialTab || 'home',
@@ -258,6 +262,7 @@ async function startHub(options = {}) {
   async function close() {
     if (closed) return
     closed = true
+    await checks.close()
     await clearActive()
     await judge.disposeAll()
     await new Promise(resolve => server.close(resolve))
