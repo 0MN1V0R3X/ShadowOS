@@ -3,8 +3,8 @@
 *{box-sizing:border-box}body{margin:0;background:#0b0e13;color:#eef1f6;font:15px 'Segoe UI',sans-serif;--line:#29313c;--mint:#76f1cc}main,header{max-width:1180px;margin:auto;padding:0 4%}header,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{height:76px}strong{font-size:22px;letter-spacing:-1px}b,.good{color:var(--mint)}small,p,footer{color:#9ba9bb}small,code,label{font:12px Consolas,monospace}label{letter-spacing:1.6px;color:#8c9caf}hr{border:none;border-top:1px solid var(--line);margin:0}button{background:#1a202a;color:inherit;border:1px solid #353d49;border-radius:8px;padding:11px 16px;cursor:pointer;font:600 14px 'Segoe UI'}button:hover{border-color:var(--mint)}button:disabled{opacity:.45;cursor:default}.primary{background:var(--mint);color:#08271e;border-color:transparent}.end{margin-left:auto}h1{letter-spacing:-1.3px;font-size:33px;margin:6px 0}h2{font-size:17px;margin:0}.hero{margin:32px 0 22px}section,article,dialog{background:#12171f;border:1px solid var(--line);border-radius:14px;color:inherit;overflow:hidden}section{padding:20px 24px;background:radial-gradient(ellipse at 65% 120%,#163632,transparent 65%),#12171f}#rail{display:flex;align-items:center;overflow:auto;margin:20px 0 2px;background:linear-gradient(#40505c,#40505c) center/100% 1px no-repeat}#rail button{flex:1;min-width:88px;background:transparent;border:none;padding:4px;color:#93a3b8;font:12px Consolas}i{display:block;margin:11px auto;background:currentColor;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 5px #141c23}#rail .active,#rail button:hover{color:var(--mint)}.active i{outline:2px solid;outline-offset:4px}#rail .danger,.bad{color:#ff939a}.grid{display:grid;grid-template-columns:31% minmax(0,1fr);gap:16px;margin:16px 0}.pad{padding:19px}.item{display:block;text-align:left;width:100%;border:0;border-radius:0;background:none;border-top:1px solid var(--line);padding:16px 19px;overflow-wrap:anywhere}.item small{display:block;margin-top:7px}.chosen{background:#19302f;box-shadow:inset 3px 0 var(--mint)}#list{max-height:400px;overflow:auto}pre{margin:0;background:#0d1118;overflow:auto;min-height:201px;max-height:365px;padding:15px 0;font:14px/1.9 Consolas,monospace}pre span{display:block;min-width:max-content;padding:0 18px}.del{background:#351e29;color:#ffabb0}.add{background:#12312b;color:#89f1c6}#status{font-size:14px;line-height:1.6}dialog{width:min(460px,94%);padding:26px;overflow:auto}dialog::backdrop{background:#020508bc}p{line-height:1.6;overflow-wrap:anywhere}footer{font-size:13px;margin:22px 0 36px}svg{width:32px} @media(max-width:760px){.grid{grid-template-columns:100%}header{height:auto;padding-block:15px}.end{margin-left:0}#list{max-height:165px}.hero{margin-top:18px}button{padding:10px}h1{font-size:27px}}
 body{background:#090d12;color:#e7edf5;--line:#252e39;--mint:#61e0bc;color-scheme:dark}main,header{max-width:1480px;padding-inline:4vw}header{height:66px}button,select,input{font:500 13px 'Segoe UI',sans-serif;border:1px solid #313c49;background:#151d27;color:#e1e9f5;border-radius:7px;padding:9px 13px;max-width:100%}button{transition:background .16s,border-color .16s}button:hover{background:#213343}.primary{font-weight:650}.primary:hover{background:#94fada}.hero{margin:21px 0 18px}h1{font-size:29px;margin:0 0 4px}h2{font-size:15px}#folder,#health,#stamp,#note,#impact{overflow-wrap:anywhere;min-width:0}section,article{background:#10161e;border-radius:12px}section{padding:16px 20px;background:linear-gradient(110deg,#121d26,#10151d)}.grid{grid-template-columns:minmax(260px,26%) minmax(0,1fr);gap:14px}.pad{padding:14px 17px}.item{padding:13px 17px}.item:hover{background:#17232d}.chosen,.chosen:hover{background:#16302f}#online{color:var(--mint)}#online.live:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:8px;animation:pulse 2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 5px #65efc522}}#rail{background:repeating-linear-gradient(90deg,#273441 0 1px,transparent 1px 12px) left center/100% 8px no-repeat;margin:12px 0;gap:4px;min-height:66px}#rail button{color:#6ddac1;min-width:40px;height:72px;display:flex;align-items:center;justify-content:center;gap:3px;position:relative}#rail button:hover,#rail .active{background:#e0fbff0a;box-shadow:inset 0 -2px currentColor}#rail .danger,.bad{color:#ff8a95}#rail .warm,.warm{color:#ffc471}#rail .undo,.undo{color:#a899ff}#rail em{width:5px;max-height:55px;background:currentColor;border-radius:2px;animation:rise .38s ease-out}@keyframes rise{from{transform:scaleY(.15)}}#rail .active:after{content:'▾';position:absolute;top:-3px;color:white}#rail::-webkit-scrollbar{height:5px}#rail::-webkit-scrollbar-thumb{background:#40505c}#scrub{width:100%;accent-color:var(--mint);height:5px;padding:0;margin:0;cursor:pointer}#drawer:not([open]){display:none}#drawer{width:min(630px,96%)}#queue{max-height:48vh;overflow:auto}#diff{max-height:400px;overflow:auto;background:#0b1017;min-height:195px;border-block:1px solid var(--line)}.pair{display:grid;grid-template-columns:1fr 1fr}.pair>div{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 10px;display:flex;tab-size:2;font:13px/1.65 Consolas,monospace}.pair>div+div{border-left:1px solid var(--line)}.pair u{min-width:32px;display:inline-block;text-decoration:none;user-select:none;color:#8595a7;font-size:11px}.pair.head{position:sticky;top:0;background:#151e28;color:#b3c2d4;letter-spacing:1px}.pair.head div{padding:10px 16px;font-size:11px}#impact{line-height:1.6;color:#adbccc}#risk{font-size:12px}#list{max-height:445px}.tag{float:right;margin-left:6px;font:11px Consolas}.legend{gap:16px}.legend small{font-size:11px}#search{width:100%}#sessions{max-width:260px}#demo{padding:10px 14px;margin-bottom:14px;background:#1a2031;border:1px solid #363b58;border-radius:9px}#demo[hidden]{display:none}#demo b{font:600 13px 'Segoe UI'}#demo small{color:#ccd4e5}#visible{font-size:12px}#impact:empty{display:none}
 @media(max-width:840px){.grid{grid-template-columns:100%}header{height:auto;padding:14px 4vw}.hero{gap:10px}.end{margin-left:0}#list{max-height:175px}.pair>div{padding:3px;font-size:11px}.pair u{min-width:20px;font-size:9px}.pad{padding:12px}.legend{gap:8px}.row{gap:8px}#sessions{max-width:100%}section{padding:12px}#stamp{font-size:11px}#status{font-size:12px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#aiPanel{background:#19182b;border-block:1px solid #413759;padding:15px 18px;line-height:1.6;font-size:14px;overflow-wrap:anywhere}#aiPanel strong{font:600 14px 'Segoe UI';letter-spacing:0;color:#c6b6ff}#aiPanel div{margin:6px 0}#aiDialog{width:min(720px,94%)}#aiInput{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;margin-bottom:16px;max-height:44vh}#shadow{border-color:#31524f;background:radial-gradient(ellipse at 85% 0%,#153f3a,transparent 60%),#101923;margin-bottom:16px}#shadow h2{font-size:20px;font-weight:500;margin:14px 0;overflow-wrap:anywhere}#shadow label{color:#bdd3de}#choices button{overflow-wrap:anywhere}#choices .picked{background:#1d3937;border-color:#67dbbb;color:#92f1d6}#evidence{overflow:auto;margin:12px 0}#evidence table{width:100%;border-collapse:collapse;font:14px Consolas,monospace}#evidence th,#evidence td{text-align:left;border-bottom:1px solid #293941;padding:9px;max-width:300px;overflow-wrap:anywhere}#evidence th{color:#a3b7c5;font:12px 'Segoe UI'}#evidence tr:has(.bad){background:#40212a70}#shadow:not([hidden])~.grid{margin-top:12px}#shadow:not([hidden])~section{display:none}#shadow:not([hidden])~.grid article:first-child{display:none}#shadow:not([hidden])~.grid{grid-template-columns:100%}#shadow:not([hidden])~.grid #diff{min-height:0;max-height:260px}#shadow:not([hidden])~.grid .pad{padding-block:8px}#shadow:not([hidden])~.grid .pair>div{line-height:1.25}#shadow:not([hidden])~.grid #impact{padding-bottom:6px!important}</style>
-<header><svg viewBox="0 0 32 32" fill="none" stroke="#76f1cc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14A12 12 0 1 1 7 24M4 5v9h9M17 10v7l5 3"/></svg><strong>Undo<b>AI</b> 2.0</strong><small class=end id=online>Connecting…</small><button id=reviews>Review queue</button><button id=upload class=primary>＋ Import proposal</button><input type=file hidden id=proposal accept=".json"></header><hr>
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#aiPanel{background:#19182b;border-block:1px solid #413759;padding:15px 18px;line-height:1.6;font-size:14px;overflow-wrap:anywhere}#aiPanel strong{font:600 14px 'Segoe UI';letter-spacing:0;color:#c6b6ff}#aiPanel div{margin:6px 0}#aiDialog{width:min(720px,94%)}#aiInput{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;margin-bottom:16px;max-height:44vh}#shadow{border-color:#31524f;background:radial-gradient(ellipse at 85% 0%,#153f3a,transparent 60%),#101923;margin-bottom:16px}#shadow h2{font-size:20px;font-weight:500;margin:14px 0;overflow-wrap:anywhere}#shadow label{color:#bdd3de}#choices button{overflow-wrap:anywhere}#choices .picked{background:#1d3937;border-color:#67dbbb;color:#92f1d6}#evidence{overflow:auto;margin:12px 0}#evidence table{width:100%;border-collapse:collapse;font:14px Consolas,monospace}#evidence th,#evidence td{text-align:left;border-bottom:1px solid #293941;padding:9px;max-width:300px;overflow-wrap:anywhere}#evidence th{color:#a3b7c5;font:12px 'Segoe UI'}#evidence tr:has(.bad){background:#40212a70}#shadow:not([hidden])~.grid{margin-top:12px}#shadow:not([hidden])~section{display:none}#shadow:not([hidden])~.grid article:first-child{display:none}#shadow:not([hidden])~.grid{grid-template-columns:100%}#shadow:not([hidden])~.grid #diff{min-height:0;max-height:260px}#shadow:not([hidden])~.grid .pad{padding-block:8px}#shadow:not([hidden])~.grid .pair>div{line-height:1.25}#shadow:not([hidden])~.grid #impact{padding-bottom:6px!important}.proof{margin:10px 0 16px}.screens{display:grid;grid-template-columns:1fr 1fr;gap:16px}.screens figure{margin:0;min-width:0}.screens img{width:100%;border-radius:10px;cursor:zoom-in;display:block}.screens figcaption{font:12px Consolas,monospace;color:#b2c7d5;margin:12px 0}.proof .picked{border-color:#60dcbb;color:#89f8da;background:#16342f}#zoom{width:min(1060px,97vw);padding:10px;cursor:zoom-out}#large{width:100%;display:block}#zoom small{display:block;padding:8px}#shadow #evidence{max-height:none}#shadow #evidence table{min-width:520px}#shadow #evidence{overflow:auto}#shadow .proof{position:sticky;left:0}#shadow #evidence td{padding:7px} @media(max-width:720px){.screens{grid-template-columns:1fr}.screens figcaption{font-size:11px}}</style>
+<header><svg viewBox="0 0 32 32" fill="none" stroke="#76f1cc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14A12 12 0 1 1 7 24M4 5v9h9M17 10v7l5 3"/></svg><strong>Undo<b>AI</b> 2.1</strong><small class=end id=online>Connecting…</small><button id=reviews>Review queue</button><button id=upload class=primary>＋ Import proposal</button><input type=file hidden id=proposal accept=".json"></header><hr>
 <main><div class="hero row"><div style="min-width:0"><h1 id="heading">Session timeline</h1><small id=folder></small></div><select id=sessions class=end aria-label="Session"></select><button hidden id=history>Session timeline</button><button id=guide>How it works</button></div>
 <div class=row hidden id=demo><label>DEMO / SHOP</label><b id=check></b><small id=hint></small><button class=end id=restart>Replay demo</button></div>
 <section hidden id=shadow>
@@ -12,7 +12,7 @@ body{background:#090d12;color:#e7edf5;--line:#252e39;--mint:#61e0bc;color-scheme
 <h2 id=brief></h2><div class=row id=choices></div>
 <div id=evidence></div><small id=approach></small></section><section><div class=row><h2 id=count></h2><small id=visible></small><small class=end id=health></small></div>
 <div id=rail></div><input type=range id=scrub aria-label="Browse changes from oldest to newest" min=0 value=0><div class="row legend" style="margin-top:12px"><small id=begin></small><small class="end good">● Routine</small><small class=warm>● Review</small><small class=bad>● High risk</small><small class=undo>● Restore</small><small class=end id=finish></small></div></section>
-<dialog id=drawer><div class=row><h2 id=waiting></h2><button class=end id=close>Close</button></div><p>Proposals need approval before UndoAI writes them. Direct edits appear in Activity.</p><div id=queue></div></dialog>
+<dialog id=zoom><img id=large alt="Expanded browser capture"><small>Click to close</small></dialog><dialog id=drawer><div class=row><h2 id=waiting></h2><button class=end id=close>Close</button></div><p>Proposals need approval before UndoAI writes them. Direct edits appear in Activity.</p><div id=queue></div></dialog>
 <div class=grid><article><div class="row pad"><h2>Activity</h2><select class=end id=filter aria-label="Filter activity"><option value="">All changes</option><option value="flag">Flagged</option><option value="undo">Restores</option></select><input id=search type=search placeholder="Search files…" aria-label="Search files"></div><div id=list></div></article>
 <article><div class="row pad"><h2 id=file style="overflow-wrap:anywhere"></h2><small id=risk class=end></small></div><hr><div class="row pad"><small id=stamp></small><button hidden id=aiOpen class=end style="color:#c6b6ff;border-color:#65518f;background:#251e39">✦ AI review</button><button id=view>After only</button></div><div id=impact style="padding:0 19px 15px;overflow-wrap:anywhere;font-size:13px;line-height:1.7"></div><aside hidden id=aiPanel></aside><div id=diff style="position:relative"></div><div class="row pad"><div id=status style="flex:1;min-width:140px"></div><button hidden id=reject>Reject</button><button hidden class=primary id=approve>Approve & apply</button><button class=primary id=restore>↶ Restore file</button></div></article></div>
 <footer><span id=note></span><button class=end id=report>Export activity log ↓</button></footer></main>
@@ -120,6 +120,43 @@ $('aiCancel').onclick=()=>$('aiDialog').close()
 
 $('history').onclick=()=>{resetFilters();select(state.events[0].id)}
 let inFlight=false
+async function renderShots(e,report){
+ const host=document.createElement('div')
+ host.className='proof'
+ $('evidence').append(host)
+ host.textContent='Loading browser captures…'
+ try{
+ const sets=await api('pictures/'+e.id)
+ if(!host.isConnected)return
+ if(!sets.length){host.textContent='Captures expired. Run the comparison again.';return}
+ const controls=document.createElement('div'),pair=document.createElement('div')
+ controls.className='row';pair.className='screens'
+ host.replaceChildren(controls,pair)
+ const tabs=[]
+ const show=i=>{
+ pair.replaceChildren()
+ tabs.forEach((t,k)=>t.classList.toggle('picked',i===k))
+ for(const [k,set] of sets.entries()){
+ const box=document.createElement('figure'),title=document.createElement('figcaption'),image=document.createElement('img')
+ const stats=report.stats[k]
+ title.textContent=(k?'PROPOSAL':'BASELINE')+'    /    '+stats.requests+' requests  ·  '+stats.apiCalls+' API calls  ·  '+stats.ms+' ms'
+ image.src='data:image/jpeg;base64,'+set[i].data
+ image.alt=(k?'Proposed':'Baseline')+' screen after step '+set[i].at
+ image.onclick=()=>{$('large').src=image.src;$('zoom').showModal()}
+ image.tabIndex=0;image.onkeydown=ev=>{if(ev.key==='Enter')image.click()}
+ box.append(title,image);pair.append(box)
+ }
+ }
+ sets[0].forEach((v,i)=>{
+ const tab=document.createElement('button')
+ tab.textContent=(i===sets[0].length-1?'Final screen':'Checkpoint')+' · Step '+v.at
+ tab.onclick=()=>show(i);controls.append(tab);tabs.push(tab)
+ })
+ const tip=document.createElement('small');tip.textContent='Select a screen to enlarge';controls.append(tip)
+ show(0)
+ }catch{host.textContent='Captures unavailable. Run again to refresh.'}
+}
+$('zoom').onclick=()=>$('zoom').close()
 function showGuard(e){
  $('heading').textContent=e?.guard?'Proposal review':'Session timeline'
  const guard=e?.guard
@@ -134,6 +171,7 @@ function showGuard(e){
  $('choices').append(btn)
  }
  const report=guard.report
+ if(guard.application)$('heading').textContent='Application comparison'
  $('brief').textContent=guard.error||guard.intent||'No test contract installed. This proposal requires manual review.'
  $('runShadow').hidden=!guard.enabled||!!guard.error
  $('runShadow').disabled=inFlight||pending||!online
@@ -146,6 +184,7 @@ function showGuard(e){
  $('status').textContent=guard.error||'IntentGuard blocks approval until the checks pass.'
  }
  $('approach').textContent=guard.enabled?'QuickJS / WebAssembly   ·   '+(guard.total||0)+' checks per version   ·   No disk writes':'Add .undoai-intent.json to the project and restart to enable checks.'
+ if(guard.application)$('approach').textContent='Offline Chromium   ·   '+guard.total+' assertions per version   ·   Separate browser sessions'
  if(!report)return
  const passed=report.rows.filter(t=>t.pass&&!t.base.error&&!t.next.error).length
  $('verdict').textContent+='  ·  '+passed+'/'+report.rows.length
@@ -163,6 +202,7 @@ function showGuard(e){
  const result=t.base.error||t.next.error?'Error':!pass?(t.base.value===t.expect?'Regression':'Unmet'):t.base.value!==t.expect?'Improved':'Preserved'
  row([[t.name],[val(t.base)],[val(t.next),pass?'good':'bad'],[JSON.stringify(t.expect)],[result,pass?'good':'bad']])
  }
+ if(guard.application)renderShots(e,report)
  $('evidence').append(table)
 }
 $('runShadow').onclick=async()=>{
@@ -291,7 +331,7 @@ async function update(force=false){
  if(!online)draw()
  }catch(err){online=false;draw();$('online').textContent='Disconnected';$('note').textContent=err.message;$('restore').disabled=true}
 }
-$('guide').onclick=()=>alert('In ShadowOS, run both proposals to see which one preserves checkout totals. A passing result enables manual approval. Keep the companion running while your agent works. All writers are recorded together. Select a file change to review it. Stop other writers before restoring. Reversing a restore replays that change. Restart with the same folder to recover history.')
+$('guide').onclick=()=>alert('Application mode replays the same browser journey twice. Check the captures and assertion table, then scroll down to approve or reject. In ShadowOS, run both proposals to see which one preserves checkout totals. A passing result enables manual approval. Keep the companion running while your agent works. All writers are recorded together. Select a file change to review it. Stop other writers before restoring. Reversing a restore replays that change. Restart with the same folder to recover history.')
 $('view').onclick=()=>{after=!after;draw()}
 $('restore').onclick=()=>{
  const e=current

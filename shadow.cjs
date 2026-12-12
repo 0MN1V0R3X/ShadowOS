@@ -32,13 +32,13 @@ async function run(){
  try{
  if(!['number','boolean','string'].includes(vm.typeof(h))&&!vm.eq(h,vm.null))return {error:'Expected a scalar result'}
  const value=vm.dump(h)
- if(typeof value==='string'&&value.length>240||typeof value==='number'&&!Number.isFinite(value))return {error:'Invalid result'}
+ if(typeof value==='string'&&value.length>(workerData.apiOnly?16384:240)||typeof value==='number'&&!Number.isFinite(value))return {error:'Invalid result'}
  return {value}
  }finally{h.dispose()}
  }finally{vm.dispose()}
  }
  const rows=tests.map(t=>{
- const base=evaluate(before,t),next=evaluate(after,t)
+ const base=evaluate(before,t),next=workerData.apiOnly?base:evaluate(after,t)
  return {...t,base,next,pass:next.value===t.expect&&(!t.preserve||base.value===t.expect)}
  })
  parentPort.postMessage({rows})
@@ -56,7 +56,8 @@ module.exports=function guard(root,db){
  const initial=read()
  if(initial!==null)db.exec('INSERT INTO guard_mode SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM guard_mode)')
  const enabled=!!db.prepare('SELECT enabled FROM guard_mode').get()
- const reports=new Map()
+ const reports=new Map(),images=new Map()
+ let generation=0
  let running=false
  function policy(q){
  const raw=read()
@@ -64,6 +65,12 @@ module.exports=function guard(root,db){
  if(!enabled)return null
  if(raw===null)throw Error('Restore the missing .undoai-intent.json and restart.')
  const spec=JSON.parse(raw),tests=spec.tests
+ if(spec.mode==='application'){
+ if(spec.file!==q.file.split(path.sep).join('/')||!spec.intent?.trim()||!Array.isArray(tests))throw Error('Application contract does not cover this proposal')
+ const app=require('./application.cjs').profile(spec,root,db,q)
+ return {app,intent:spec.intent,tests,key:digest(JSON.stringify([q.id,q.body,raw,app.hash]))}
+ }
+ if(spec.mode&&spec.mode!=='function')throw Error('Unknown test mode')
  if(spec.file!==q.file.split(path.sep).join('/')||!/\.[mc]?js$/i.test(q.file))throw Error('No matching JavaScript contract. Approval blocked.')
  if(typeof spec.intent!=='string'||!spec.intent.trim()||!Array.isArray(tests)||!tests.length||tests.length>20)throw Error('Provide intent and 1–20 tests.')
  for(const t of tests){
@@ -72,7 +79,8 @@ module.exports=function guard(root,db){
  return {intent:spec.intent,tests,key:digest(JSON.stringify([q.id,q.file,q.old,q.body,raw]))}
  }
  function invalidate(file){
- for(const [id,report] of reports)if(report.file===file)reports.delete(id)
+ generation++
+ for(const [id,report] of reports)if(report.file===file||report.assets?.includes(file.split(path.sep).join('/'))){reports.delete(id);images.delete(id)}
  }
  function info(q){
  try{
@@ -83,21 +91,28 @@ module.exports=function guard(root,db){
  const p=policy(q)
  if(!p)return {enabled:false}
  const report=reports.get(q.id)
- return {enabled:true,intent:p.intent,total:p.tests.length,report:report?.key===p.key?report:null}
+ return {enabled:true,application:!!p.app,intent:p.intent,total:p.tests.length,report:report?.key===p.key?report:null}
  }catch(e){return {enabled:true,error:e.message}}
  }
- return {info,enabled,invalidate,
+ return {info,enabled,invalidate,pictures(q){return info(q).report?images.get(q.id)||[]:[]}, 
  async test(q){
  if(!q||q.status!=='Pending')throw Error('Proposal closed')
  const p=policy(q)
  if(!p||running)throw Error('No contract or shadow run already active')
- running=true;reports.delete(q.id)
+ running=true;reports.delete(q.id);images.delete(q.id)
+ const version=generation
  try{
- const rows=await execute({before:q.old,after:q.body,tests:p.tests})
+ const result=p.app?await require('./application.cjs').compare(p.app,q.body,execute):{rows:await execute({before:q.old,after:q.body,tests:p.tests})}
+ const {rows}=result
+ if(p.app&&generation!==version)throw Error('Workspace changed during run. Compare again.')
  if(policy(q).key!==p.key)throw Error('Requirements changed')
  const passed=rows.every(t=>t.pass&&!t.base.error&&!t.next.error)
  if(info(q).error)throw Error('The file or intent changed during the comparison.')
- reports.set(q.id,{file:q.file,rows,key:p.key,passed})
+ if(result.shots){
+ if(images.size>=4)images.delete(images.keys().next().value)
+ images.set(q.id,result.shots)
+ }
+ reports.set(q.id,{file:q.file,rows,key:p.key,passed,stats:result.stats,assets:p.app?.spec.assets})
  return info(q)
  }finally{running=false}
  },

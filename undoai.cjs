@@ -1,10 +1,10 @@
-// UndoAI native companion | Node 24+ | no npm dependencies
+// UndoAI native companion | Node 24+
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
 const http=require('node:http')
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex')
 const skip=/^(\.|node_modules$|dist$|build$|target$|vendor$|coverage$|out$|__pycache__$|venv$)|secret|credential|password|private.key|^id_rsa|\.min\.|lock\.json$/i
-const source=/\.(js|jsx|ts|tsx|mjs|cjs|css|scss|html?|vue|svelte|py|rs|go|java|cpp|c|h|md|txt|json|yaml|yml|toml|sql|rb|php|kt|swift|cs|dart)$/i
+const source=/\.(js|jsx|svg|ts|tsx|mjs|cjs|css|scss|html?|vue|svelte|py|rs|go|java|cpp|c|h|md|txt|json|yaml|yml|toml|sql|rb|php|kt|swift|cs|dart)$/i
 function start(folder,storage,label='Project watch'){
  const root=fs.realpathSync(folder)
  if(!fs.statSync(root).isDirectory()||root===path.parse(root).root||root===require('os').homedir())throw Error('Select a specific project directory.')
@@ -154,7 +154,7 @@ function start(folder,storage,label='Project watch'){
  let host
  const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
- res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
  function send(status,obj){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
  if(req.headers.host!==host)return send(403,{})
  if(req.url==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});return res.end(page)}
@@ -182,6 +182,11 @@ function start(folder,storage,label='Project watch'){
  }
  const decision=req.url.match(/^\/(approve|reject)\/(\d+)$/)
  if(decision){decide(+decision[2],decision[1]==='approve');return send(200,{ok:true})}
+ }
+ const pictures=req.url.match(/^\/pictures\/(\d+)$/)
+ if(pictures&&req.method==='GET'){
+ const q=proposal(+pictures[1])
+ return send(200,q?.status==='Pending'?guard.pictures(q):[])
  }
  const check=req.url.match(/^\/guard\/(\d+)$/)
  if(check&&req.method==='GET'){

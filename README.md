@@ -1,4 +1,34 @@
-# UndoAI 2.0 • ShadowOS + IntentGuard
+# UndoAI 2.1 · Application comparisons
+
+Run the same customer journey against the current application and a proposed change. In the sample store, both proposals turn the checkout button teal. Only one preserves the ₹750 receipt after applying a ₹100 coupon.
+
+![Checkout comparison showing the ₹750 to ₹0 regression](app-regression.png)
+
+## Start the app demo
+
+Use **Node.js 24+ and Chrome**. For installed Edge, set UNDOAI_BROWSER to msedge. Extract the complete native ZIP and open App-Demo.cmd. From a source checkout run these commands instead.
+
+    npm ci --ignore-scripts
+    npm run app
+
+1. Click **Run comparison**. Chrome runs both versions in fresh headless contexts. Check the subtotal and discount, then select **Final screen** to compare receipts. Select any screenshot to enlarge it.
+2. **01 · Regression** fails three of nine checks. Both the dashboard and server block approval.
+3. Select **02 · Corrected** and run again. All nine checks should pass. Scroll down to inspect the diff and approve the change. Restore it from the timeline.
+4. The temporary shop is disposable. No real order is placed. Stop with Ctrl+C. The demo proposals are scripted. The results and screenshots are collected at runtime.
+
+## Use your application
+
+Start from [the store manifest](store/.undoai-intent.json). Place a copy named .undoai-intent.json in the project root before launch. Run the companion against that folder, then import a proposal for one declared file. The proposal workflow is documented below. **Review inputs and only use trusted projects.** The browser contexts are not VM isolation for arbitrary code.
+
+- Set mode to application. List every required local HTML, JS, MJS, CSS, JSON or SVG file in assets, including entry and the target file. Use paths relative to the project root with forward slashes. Up to 120 tracked files of 256 KiB each. Bring already-built browser assets. UndoAI does not execute install scripts or arbitrary build commands.
+- Each browser uses a virtual origin. Reads come from an in-memory snapshot. Only the proposal version substitutes the new file. The runner intercepts requests, blocks unlisted resources, disables service workers and rejects WebSockets. Third-party assets must be local. A fresh context separates cookies and storage. This is for local testing, not a network security boundary.
+- Optional api names a JS asset defining a synchronous handle(request) function. For /api/ paths it receives method, path, query and raw body. Return a JSON string. Each request uses a fresh bounded QuickJS context, with no Node APIs, persistent database, or real external services. See store/pricing.js. Browser state can persist across pages in one run.
+- Define up to 40 click, fill or wait actions using CSS selectors. Use wait with a visible readiness marker after asynchronous changes. Each of 1–20 assertions checks a selector after action number at (zero means initial load). Read text, value, color, background, or visible. Expected values are strings except visible, which is boolean. Use preserve for behavior that must already work. Set it false for a new requirement. The intent sentence is descriptive.
+- Screenshots cover the final step and optional capture checkpoint. Up to four recent pairs of runs are kept in process memory. The assertions decide approval. Screenshots are for inspection. Runtime errors, blocked resource requests, missing assets and stale inputs can prevent approval. Reports are bound to the declared files and proposal. Direct editor writes are still observed after they occur.
+- Test with npm test for recovery and function checks, and npm run test:app for the application and dashboard suites. Chrome-mode tests require Chrome or the Edge setting above. Browser comparisons have a 35-second budget after launch.
+
+## Function mode and recovery
+
 
 UndoAI checks proposed JavaScript edits before they reach your project. In the checkout example, a button redesign quietly changes an ₹850 order to ₹0. Two tests catch the regression and block approval.
 
