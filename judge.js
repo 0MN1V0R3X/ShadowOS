@@ -21,10 +21,19 @@ function code(id,source) {
     el(id).append(row)
   }
 }
+function price(target,value) {
+  target.replaceChildren()
+  if (value?.startsWith('⦻')) {
+    const mark = document.createElement('span')
+    mark.className = 'sym'
+    mark.textContent = '⦻'
+    target.append(mark,value.slice(1))
+  } else target.textContent = value ?? '—'
+}
 function render(report,version,label,heading) {
   const receipt = report.rows.find(row=>row.selector==='#paid')
-  el('original').textContent = receipt?.base.value ?? '—'
-  el('price').textContent = (version==='before'?receipt?.base:receipt?.next)?.value ?? '—'
+  price(el('original'),receipt?.base.value)
+  price(el('price'),(version==='before'?receipt?.base:receipt?.next)?.value)
   el('label').textContent = label
   el('heading').textContent = heading
   el('preview').classList.toggle('error',version!=='before' && !report.passed)

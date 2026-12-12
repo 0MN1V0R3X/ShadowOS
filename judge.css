@@ -9,7 +9,8 @@ h1{font-size:clamp(19px,2.1vw,30px);margin:4px 0;letter-spacing:-.035em}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 article{border:1px solid #334349;border-radius:15px;overflow:hidden;background:#19252a}
 h2{margin:0;padding:12px 16px;font-size:16px}
-b{color:#9cebc8;font-size:20px}
+b{color:#9cebc8;font-size:20px;font-variant-numeric:lining-nums}
+.sym{display:inline-block;font-size:.95em;line-height:1;vertical-align:.03em;margin-right:.08em}
 .error b{color:#ffad97}
 img{display:block;width:100%;cursor:zoom-in}
 [hidden]{display:none}
