@@ -24,6 +24,7 @@ function start(folder,storage,label='Project watch'){
  try{fn();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
  function save(file,old,body,kind){
+ guard.invalidate(file)
  if(body===null)drop.run(file);else put.run(file,body)
  if(kind)add.run(file,old,body,kind,new Date().toISOString(),run)
  }
@@ -181,6 +182,12 @@ function start(folder,storage,label='Project watch'){
  }
  const decision=req.url.match(/^\/(approve|reject)\/(\d+)$/)
  if(decision){decide(+decision[2],decision[1]==='approve');return send(200,{ok:true})}
+ }
+ const check=req.url.match(/^\/guard\/(\d+)$/)
+ if(check&&req.method==='GET'){
+ const q=proposal(+check[1])
+ if(q?.status!=='Pending')return send(409,{error:'This proposal has been resolved.'})
+ return send(200,guard.info(q))
  }
  const detail=req.url.match(/^\/proposal\/(\d+)$/)
  if(detail){const q=proposal(+detail[1]);return send(200,{...analyse(q),guard:guard.info(q)})}

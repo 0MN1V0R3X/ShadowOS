@@ -1,5 +1,25 @@
 # UndoAI 2.0 • ShadowOS + IntentGuard
 
+UndoAI checks proposed JavaScript edits before they reach your project. In the checkout example, a button redesign quietly changes an ₹850 order to ₹0. Two tests catch the regression and block approval.
+
+[Download the Windows demo](https://github.com/0MN1V0R3X/UndoAI/raw/refs/heads/main/UndoAI-Native.zip) · [Passing comparison](shadow-pass.png) · [Recovery walkthrough](UndoAI-Walkthrough.mp4)
+
+![Approval blocked after two checkout regressions](shadow-fail.png)
+
+## Run from source
+
+Use Node.js 24 or later.
+
+    git clone https://github.com/0MN1V0R3X/UndoAI.git
+    cd UndoAI
+    npm ci --ignore-scripts
+    npm test
+    npm run demo
+
+For a project of your own, run `npm start -- "path/to/project"`. A detected edit invalidates the last comparison even when you later restore identical contents.
+
+## Packaged demo
+
 **Run the checkout demo** with Node.js 24+. Extract the complete native ZIP and double-click ShadowOS.cmd on Windows, or run `node shadow-demo.cjs`. From a source checkout run `npm ci --ignore-scripts` first. No model required.
 
 1. Open the private local URL printed by the launcher. The demo creates a temporary shop with two scripted proposals.

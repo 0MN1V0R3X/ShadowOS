@@ -71,15 +71,22 @@ module.exports=function guard(root,db){
  }
  return {intent:spec.intent,tests,key:digest(JSON.stringify([q.id,q.file,q.old,q.body,raw]))}
  }
+ function invalidate(file){
+ for(const [id,report] of reports)if(report.file===file)reports.delete(id)
+ }
  function info(q){
  try{
+ if(db.prepare('SELECT body FROM state WHERE file=?').get(q.file)?.body!==q.old){
+ invalidate(q.file)
+ return {enabled:true,error:'The file changed. Import a fresh proposal before approval.'}
+ }
  const p=policy(q)
  if(!p)return {enabled:false}
  const report=reports.get(q.id)
  return {enabled:true,intent:p.intent,total:p.tests.length,report:report?.key===p.key?report:null}
  }catch(e){return {enabled:true,error:e.message}}
  }
- return {info,enabled,
+ return {info,enabled,invalidate,
  async test(q){
  if(!q||q.status!=='Pending')throw Error('Proposal closed')
  const p=policy(q)
@@ -89,7 +96,8 @@ module.exports=function guard(root,db){
  const rows=await execute({before:q.old,after:q.body,tests:p.tests})
  if(policy(q).key!==p.key)throw Error('Requirements changed')
  const passed=rows.every(t=>t.pass&&!t.base.error&&!t.next.error)
- reports.set(q.id,{rows,key:p.key,passed})
+ if(info(q).error)throw Error('The file or intent changed during the comparison.')
+ reports.set(q.id,{file:q.file,rows,key:p.key,passed})
  return info(q)
  }finally{running=false}
  },

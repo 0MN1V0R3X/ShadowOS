@@ -1,6 +1,12 @@
 const fs=require('fs'),assert=require('assert/strict'),demo=require('./shadow-demo.cjs')
 ;(async()=>{
  const {app,root,file,api,before,good,contract}=await demo()
+ async function guardStatus(){
+ const url=new URL(app.url)
+ const res=await fetch(url.origin+'/guard/1',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})
+ assert.equal(res.status,200)
+ return res.json()
+ }
  const contents=()=>fs.readFileSync(root+'/'+file,'utf8')
  try{
  assert.equal((await api('approve/1')).status,409)
@@ -11,6 +17,15 @@ const fs=require('fs'),assert=require('assert/strict'),demo=require('./shadow-de
  assert.equal(contents(),before)
  const ok=await api('shadow/1')
  assert(ok.data.report.passed)
+ assert((await guardStatus()).report.passed)
+ fs.writeFileSync(root+'/'+file,before+'\n')
+ app.scan()
+ assert.match((await guardStatus()).error,/file changed/)
+ fs.writeFileSync(root+'/'+file,before)
+ app.scan()
+ assert.equal((await guardStatus()).report,null)
+ assert.equal((await api('approve/1')).status,409)
+ assert((await api('shadow/1')).data.report.passed)
  assert.equal(contents(),before)
  fs.writeFileSync(root+'/.undoai-intent.json','{}')
  assert.equal((await api('approve/1')).status,409)
@@ -18,7 +33,10 @@ const fs=require('fs'),assert=require('assert/strict'),demo=require('./shadow-de
  assert.equal((await api('approve/1')).status,200)
  assert.equal(contents(),good)
  assert.equal((await api('shadow/2')).status,409)
- assert.equal((await api('restore/1')).status,200)
+ const u=new URL(app.url)
+ const state=await fetch(u.origin+'/state',{headers:{Authorization:'Bearer '+u.hash.slice(1)}}).then(r=>r.json())
+ assert.match(state.events[0].kind,/Approved/)
+ assert.equal((await api('restore/'+state.events[0].id)).status,200)
  assert.equal(contents(),before)
  for(const after of ['while(true){}','process.exit()','function invalid (','function total(){return fetch("https://example.invalid")}']){
  const q=await api('submit',{agent:'Negative test',file,before,after})

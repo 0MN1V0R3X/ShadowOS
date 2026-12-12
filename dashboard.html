@@ -139,7 +139,7 @@ function showGuard(e){
  $('runShadow').disabled=inFlight||pending||!online
  $('runShadow').textContent=inFlight?'Running both versions…':report?'Run again':'▷ Run comparison'
  $('evidence').replaceChildren()
- $('verdict').textContent=guard.enabled?(report?(report.passed?'All checks passed':'Approval blocked'):'Awaiting checks'):'Manual only'
+ $('verdict').textContent=guard.error?'Approval blocked':guard.enabled?(report?(report.passed?'All checks passed':'Approval blocked'):'Awaiting checks'):'Manual only'
  $('verdict').className=report?.passed?'good':report||guard.error?'bad':'warm'
  if(guard.enabled&&!report?.passed){
  $('approve').disabled=true
@@ -267,9 +267,16 @@ async function update(force=false){
  const b=document.createElement('button');b.className='item '+(-q.id===selected?'chosen':'')
  b.textContent=q.agent+'  →  '+q.file;b.onclick=()=>{$("drawer").close();select(-q.id)};$('queue').append(b)
  }
- if(selected<0&&state.queue.some(q=>-q.id===selected)){if(changed)listing();if(changed)draw()}
+ if(selected<0&&state.queue.some(q=>-q.id===selected)){
+ const item=current
+ if(!pending&&!inFlight&&item?.agent&&item.id===-selected){
+ const latest=await api('guard/'+item.id)
+ if(current===item&&!pending&&!inFlight&&(changed||JSON.stringify(item.guard)!==JSON.stringify(latest))){
+ item.guard=latest;listing();draw()
+ }
+ }else if(changed){listing();draw()}}
  else if(selected<0){selected=0;current=null;draw()}
- $('online').textContent=online?'● Watching every 2s':'Scan interrupted'
+ $('online').textContent=online?'Watching every 2s':'Scan interrupted'
  $('folder').textContent=state.root
  $('count').textContent=state.count+' tracked files'
  $('health').textContent=state.run+' · '+state.ignored+' skipped links or unsupported files'
@@ -284,7 +291,7 @@ async function update(force=false){
  if(!online)draw()
  }catch(err){online=false;draw();$('online').textContent='Disconnected';$('note').textContent=err.message;$('restore').disabled=true}
 }
-$('guide').onclick=()=>alert('Keep the companion running while your agent works. All writers are recorded together. Select a file change to review it. Stop other writers before restoring. Reversing a restore replays that change. Restart with the same folder to recover history.')
+$('guide').onclick=()=>alert('In ShadowOS, run both proposals to see which one preserves checkout totals. A passing result enables manual approval. Keep the companion running while your agent works. All writers are recorded together. Select a file change to review it. Stop other writers before restoring. Reversing a restore replays that change. Restart with the same folder to recover history.')
 $('view').onclick=()=>{after=!after;draw()}
 $('restore').onclick=()=>{
  const e=current
