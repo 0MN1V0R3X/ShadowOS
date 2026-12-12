@@ -1,2 +1,11 @@
 node_modules/
 undoai-test-*/
+
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
