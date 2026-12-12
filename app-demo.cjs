@@ -1,7 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),start=require('./undoai.cjs')
-async function demo(){
+async function demo(prepare){
  const dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'undoai-store-')),root=path.join(dir,'shop')
  fs.cpSync(path.join(__dirname,'store'),root,{recursive:true})
+ if(prepare)await prepare(root)
  const contract=JSON.parse(fs.readFileSync(path.join(root,'.undoai-intent.json'),'utf8'))
  const file=contract.file,before=fs.readFileSync(path.join(root,file),'utf8')
  const good=before.replace('#434459','#087c69')
@@ -23,3 +24,4 @@ if(require.main===module)demo().then(({app,root})=>{
  console.log('UndoAI · Full application comparison',root,'\nPrivate dashboard',app.url)
  if(process.platform==='win32')require('child_process').spawn('explorer.exe',[app.url],{windowsHide:true}).unref()
 })
+

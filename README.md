@@ -136,3 +136,15 @@ flowchart LR
 
 The Node companion performs disk checks. The standalone simulation is separate. Open index.html in the full repository for the product page and walkthrough.
 
+
+### Generate acceptance checks from instructions
+
+From the companion directory, run the following command with an application workspace and a sentence. The generator prints a draft application manifest. Review its assertions and copy approved checks into the workspace’s existing .undoai-intent.json before running ShadowOS. Existing checks are retained and conflicting expectations are reported.
+
+    node intent-generate.cjs ./store "On the receipt, the paid amount should still read ₹750 after checkout."
+
+Free-form instructions use the installed local Ollama model (UNDOAI_MODEL). Include the expected observable outcome. The generator uses the existing browser steps and declared HTML pages. For offline generation without a model, specify the checkpoint, selector and expected reading directly. Step zero is the initial page. Use keep for a preserved result or expect for a requested change.
+
+    node intent-generate.cjs ./store "After step 8, keep #paid text at ₹750"
+
+Run the browser regression with node intent-generate-test.cjs.
