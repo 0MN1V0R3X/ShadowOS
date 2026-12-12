@@ -1,6 +1,30 @@
+# UndoAI 2.0 • ShadowOS + IntentGuard
+
+**Run the checkout demo** with Node.js 24+. Extract the complete native ZIP and double-click ShadowOS.cmd on Windows, or run `node shadow-demo.cjs`. From a source checkout run `npm ci --ignore-scripts` first. No model required.
+
+1. Open the private local URL printed by the launcher. The demo creates a temporary shop with two scripted proposals.
+2. Run comparison for **01 · Regression**. The button becomes teal, but totals of 850 and 750 collapse to zero. Three of five checks pass. Approval is disabled on the dashboard and refused by the server.
+3. Choose **02 · Corrected** and run again. With all five checks passing, approve and inspect the on-disk change. Use Restore file to recover the original. Stop the companion with Ctrl+C.
+
+## Check your own proposal
+
+Copy `intent-example.json` to `.undoai-intent.json` at the root of the project before launching Start-UndoAI.cmd. Edit it to match the one file you want to protect. Keep this contract under developer control. Import the replacement using the proposal workflow below.
+
+ShadowOS loads baseline and replacement text into separate QuickJS WebAssembly contexts for every example, inside a bounded worker. The companion supplies no Node, browser, disk or network API to the evaluated script. Each call is synchronous. Use standalone JavaScript function declarations, optionally prefixed with export, JSON arguments and scalar expected results. No imports, JSX, async calls, build steps or full application rendering. Use trusted projects and review code manually. Tests do not prove arbitrary code safe.
+
+IntentGuard applies the examples you write. The intent sentence is for human review. With preserve set to true, both versions must equal the expected value. With false, only the proposed result must match, allowing intentional improvements. Execution errors block approval. Provide 1 to 20 tests. The dashboard displays measured results, not a model prediction.
+
+With a contract enabled, unrelated targets are blocked. The contract applies to imported proposals only. Direct editor writes are observed after the fact. A project without a contract retains manual review. If a previously enabled contract disappears, approvals stay blocked. Restart after changing requirements and rerun checks. Reports live in memory and are tied to the exact proposal and contract. Stop competing writers before approval.
+
+## Verification
+
+Run `node shadow-test.cjs` for the gate and `node test.cjs` for recovery. POST /shadow/:id follows the same private loopback authorization and origin requirements as approval. GET /proposal/:id includes guard state. The existing browser simulation and narrated video cover the earlier recovery workflow.
+
+
+
 # UndoAI Native Companion
 
-Use Node.js 24 or newer. No npm install. On Windows extract all files together and double-click Start-UndoAI.cmd, then paste a project folder. Or run
+Use Node.js 24 or newer. The packaged native ZIP includes dependencies. On Windows extract all files together and double-click Start-UndoAI.cmd, then paste a project folder. Or run
 
     node undoai.cjs "C:\path\to\project" "Checkout refactor"
 
@@ -61,3 +85,4 @@ flowchart LR
 ```
 
 The Node companion performs disk checks. The standalone simulation is separate. Open index.html in the full repository for the product page and walkthrough.
+

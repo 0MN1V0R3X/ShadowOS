@@ -1,0 +1,31 @@
+const fs=require('fs'),assert=require('assert/strict'),demo=require('./shadow-demo.cjs')
+;(async()=>{
+ const {app,root,file,api,before,good,contract}=await demo()
+ const contents=()=>fs.readFileSync(root+'/'+file,'utf8')
+ try{
+ assert.equal((await api('approve/1')).status,409)
+ const bad=await api('shadow/2')
+ console.log(JSON.stringify(bad).slice(0,360))
+ assert.equal(bad.data.report.rows.filter(x=>x.pass).length,3)
+ assert.equal((await api('approve/2')).status,409)
+ assert.equal(contents(),before)
+ const ok=await api('shadow/1')
+ assert(ok.data.report.passed)
+ assert.equal(contents(),before)
+ fs.writeFileSync(root+'/.undoai-intent.json','{}')
+ assert.equal((await api('approve/1')).status,409)
+ fs.writeFileSync(root+'/.undoai-intent.json',JSON.stringify(contract,null,2))
+ assert.equal((await api('approve/1')).status,200)
+ assert.equal(contents(),good)
+ assert.equal((await api('shadow/2')).status,409)
+ assert.equal((await api('restore/1')).status,200)
+ assert.equal(contents(),before)
+ for(const after of ['while(true){}','process.exit()','function invalid (','function total(){return fetch("https://example.invalid")}']){
+ const q=await api('submit',{agent:'Negative test',file,before,after})
+ const result=await api('shadow/'+q.data.id)
+ assert(!result.data.report?.passed)
+ assert.equal((await api('approve/'+q.data.id)).status,409)
+ }
+ console.log('PASS shadow comparisons, intent gate, stale state, approval, undo, runtime bounds')
+ }finally{app.server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
