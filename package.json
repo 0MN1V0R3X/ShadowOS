@@ -6,7 +6,7 @@
     "undoai": "./bin/undoai.cjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "hub": "node bin/undoai.cjs hub",

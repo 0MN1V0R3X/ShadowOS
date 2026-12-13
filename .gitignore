@@ -2,12 +2,25 @@ node_modules/
 dist/
 build/
 coverage/
+tmp/
+.tmp/
 undoai-test-*/
+undoai-sandbox-*/
+undoai-pilot-*/
+undoai-check-*/
 *.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 .DS_Store
 
 .env

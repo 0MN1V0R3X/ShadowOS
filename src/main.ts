@@ -1414,12 +1414,28 @@ interface SandboxApiState {
 interface ProviderStatusPayload {
   sandboxMode: boolean
   mode: string
+  ollamaConfigured?: boolean
+  featherlessConfigured?: boolean
+  geminiConfigured?: boolean
   activeLabel: string
+}
+
+interface EvalCaseRow {
+  id: string
+  file: string
+  expectedRegression: boolean
+  recommendation: string
+  provider: string
+  validJson: boolean
+  latencyMs: number
+  classification?: string
+  outcome?: string
 }
 
 interface EvalReportPayload {
   generatedAt: string
-  providerMode: string
+  providerMode?: string
+  aiProviderMode?: string
   summary: {
     totalCases: number
     truePositives: number
@@ -1431,16 +1447,8 @@ interface EvalReportPayload {
     jsonValidityPct: number
     avgLatencyMs: number
   }
-  results: Array<{
-    id: string
-    file: string
-    expectedRegression: boolean
-    recommendation: string
-    provider: string
-    validJson: boolean
-    latencyMs: number
-    classification: string
-  }>
+  results?: EvalCaseRow[]
+  cases?: EvalCaseRow[]
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -1486,9 +1494,15 @@ async function loadSandboxState(): Promise<void> {
 }
 
 async function loadProviderStatus(): Promise<void> {
+  const geminiBtn = document.getElementById('runAiReviewBtn') as HTMLButtonElement | null
   try {
     const status = await apiJson<ProviderStatusPayload>('/api/provider-status')
     $('statAiProvider').textContent = status.activeLabel
+    if (geminiBtn) {
+      geminiBtn.title = status.geminiConfigured
+        ? 'Run server-side Gemini structured review'
+        : 'Requires GEMINI_API_KEY on server (use Run AI Review for Ollama / Featherless / Rule-based fallback)'
+    }
   } catch {
     $('statAiProvider').textContent = 'Rule-based fallback'
   }
@@ -1530,8 +1544,10 @@ async function loadEvalReport(): Promise<void> {
     const report = await apiJson<EvalReportPayload>('/api/eval-report')
     const s = report.summary
     const passed = s.truePositives + s.trueNegatives
+    const modeLabel = report.providerMode ?? report.aiProviderMode ?? 'auto'
+    const rows = report.results ?? report.cases ?? []
     $('statEvalScore').textContent = `${passed}/${s.totalCases} passed · ${s.precisionPct}% precision`
-    $('evalGeneratedMeta').textContent = `Updated ${new Date(report.generatedAt).toLocaleString()} · mode: ${report.providerMode}`
+    $('evalGeneratedMeta').textContent = `Updated ${new Date(report.generatedAt).toLocaleString()} · mode: ${modeLabel}`
 
     const summaryItems = [
       { label: 'Cases Passed', value: `${passed} / ${s.totalCases}`, ok: passed === s.totalCases },
@@ -1557,8 +1573,9 @@ async function loadEvalReport(): Promise<void> {
     )
 
     $('evalTableBody').replaceChildren(
-      ...report.results.map((r) => {
+      ...rows.map((r) => {
         const tr = document.createElement('tr')
+        const outcome = r.classification ?? r.outcome ?? ''
         const cells = [
           r.id,
           r.file,
@@ -1567,14 +1584,14 @@ async function loadEvalReport(): Promise<void> {
           r.provider,
           r.validJson ? 'Yes' : 'No',
           `${r.latencyMs} ms`,
-          r.classification
+          outcome
         ]
         cells.forEach((text, idx) => {
           const td = document.createElement('td')
           td.textContent = text
           if (idx === 0 || idx === 1 || idx === 6) td.className = 'mono'
           if (idx === 6) td.style.textAlign = 'right'
-          if (idx === 7) td.className = r.classification === 'TP' || r.classification === 'TN' ? 'gate-pass mono' : 'gate-fail mono'
+          if (idx === 7) td.className = outcome === 'TP' || outcome === 'TN' ? 'gate-pass mono' : 'gate-fail mono'
           tr.appendChild(td)
         })
         return tr

@@ -6,7 +6,12 @@ import path from 'node:path'
  * null bytes, and absolute escape attempts.
  */
 export function resolveSafeWorkspacePath(baseDir: string, relativePath: string): string {
-  if (typeof relativePath !== 'string' || !relativePath.trim() || relativePath.includes('\0')) {
+  if (
+    typeof relativePath !== 'string' ||
+    !relativePath.trim() ||
+    relativePath.includes('\0') ||
+    /^[A-Za-z]:/.test(relativePath.trim())
+  ) {
     throw new Error('Invalid file path.')
   }
   const normalizedBase = path.resolve(baseDir)
@@ -27,7 +32,6 @@ export function resolveSafeWorkspacePath(baseDir: string, relativePath: string):
  */
 export function securityHeadersMiddleware(req: Request, res: Response, next: NextFunction): void {
   const isProd = process.env.NODE_ENV === 'production' || process.env.STRICT_HEADERS === 'true'
-  const isAiStudioDevPreview = !isProd && process.env.DISABLE_HMR === 'true'
 
   const cspDirectives = [
     "default-src 'self'",
@@ -38,14 +42,11 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'"
+    "form-action 'self'",
+    "frame-ancestors 'none'"
   ]
 
-  if (!isAiStudioDevPreview) {
-    cspDirectives.push("frame-ancestors 'none'")
-    res.setHeader('X-Frame-Options', 'DENY')
-  }
-
+  res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Content-Security-Policy', cspDirectives.join('; '))
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -80,11 +81,12 @@ export function corsAllowlistMiddleware(req: Request, res: Response, next: NextF
 
   const allowlist = (process.env.ALLOWED_ORIGIN || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 
+  const normalizedOrigin = origin.replace(/\/+$/, '')
   const isSameOrigin = Boolean(host) && originHost === host
-  const isExplicitlyAllowed = allowlist.includes(origin)
+  const isExplicitlyAllowed = allowlist.includes(normalizedOrigin)
 
   if (isSameOrigin || isExplicitlyAllowed) {
     if (isExplicitlyAllowed) {
