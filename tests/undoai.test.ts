@@ -1,0 +1,417 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { after, describe, it } from 'node:test'
+import { createUndoAiApp } from '../server.ts'
+import {
+  reviewChangeWithDualAdapter,
+  validateReviewJson
+} from '../src/server/aiReviewer.ts'
+import { computeBlastRadius } from '../src/server/blastRadius.ts'
+import { fetchPublicGithubFiles, parseGithubRepoUrl } from '../src/server/githubImport.ts'
+import { SandboxWorkspace } from '../src/server/sandbox.ts'
+import { resolveSafeWorkspacePath } from '../src/server/security.ts'
+
+describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
+  it('blocks path traversal and null-byte escapes outside workspace root', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'undoai-path-test-'))
+    try {
+      const safe = resolveSafeWorkspacePath(base, 'src/cart.ts')
+      assert.equal(safe, path.join(base, 'src', 'cart.ts'))
+      assert.throws(() => resolveSafeWorkspacePath(base, '../etc/passwd'), /Path traversal|escapes/)
+      assert.throws(() => resolveSafeWorkspacePath(base, 'src/../../secret.txt'), /Path traversal|escapes/)
+      assert.throws(() => resolveSafeWorkspacePath(base, 'src/cart.ts\0.png'), /Invalid file path/)
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('runs real node:sqlite sandbox mistake simulation, selective restore, conflict check, stale proposal rejection, and restart recovery', () => {
+    const workspace = new SandboxWorkspace()
+    const { workspaceDir, dbPath } = workspace
+
+    try {
+      const initial = workspace.getState()
+      assert.equal(initial.dbEngine, 'node:sqlite')
+      assert.equal(initial.snapshots.length, 2)
+      assert.match(initial.files['src/cart.ts'], /subtotal - discount/)
+
+      // Simulate agent mistake: teal CSS + broken cart.ts return 0
+      const sim = workspace.simulateAgentMistake()
+      assert.equal(sim.createdIds.length, 3)
+      const [cssSnapId, cartSnapId, proposalId] = sim.createdIds
+      assert.match(workspace.readWorkspaceFile('src/theme.css') ?? '', /#14B8A6/)
+      assert.match(workspace.readWorkspaceFile('src/cart.ts') ?? '', /total: 0/)
+
+      // Conflict check before restore: simulate external edit on disk -> blocked with 409
+      workspace.writeWorkspaceFile('src/cart.ts', '// external competing edit\n')
+      assert.throws(
+        () => workspace.restoreSnapshot(cartSnapId),
+        (err: unknown) => (err as { statusCode?: number }).statusCode === 409
+      )
+
+      // Restore expected disk contents, then verify clean atomic selective restore of cart.ts
+      const cartSnap = workspace.getSnapshots().find((s) => s.id === cartSnapId)!
+      workspace.writeWorkspaceFile('src/cart.ts', cartSnap.body!)
+      const restored = workspace.restoreSnapshot(cartSnapId)
+      assert.equal(restored.file, 'src/cart.ts')
+      assert.match(workspace.readWorkspaceFile('src/cart.ts') ?? '', /subtotal - discount/)
+      // Selective restore preserves teal CSS update!
+      assert.match(workspace.readWorkspaceFile('src/theme.css') ?? '', /#14B8A6/)
+      assert.ok(cssSnapId > 0)
+
+      // Stale proposal rejection: approving proposal when gatePassed=false is rejected
+      assert.throws(
+        () => workspace.resolveProposal(proposalId, 'approve', { gatePassed: false }),
+        (err: unknown) => (err as { statusCode?: number }).statusCode === 409
+      )
+
+      // Stale proposal rejection: disk diverged from proposal baseline
+      workspace.writeWorkspaceFile('src/cart.ts', '// diverged after proposal queued\n')
+      assert.throws(
+        () => workspace.resolveProposal(proposalId, 'approve', { gatePassed: true }),
+        (err: unknown) => (err as { statusCode?: number }).statusCode === 409
+      )
+
+      // Restart recovery: close DB and reopen same workspace + sqlite file
+      const countBeforeRestart = workspace.getSnapshots().length
+      workspace.close()
+
+      const reopened = new SandboxWorkspace({ workspaceDir, dbPath })
+      assert.equal(reopened.getSnapshots().length, countBeforeRestart)
+      reopened.close()
+    } finally {
+      fs.rmSync(workspaceDir, { recursive: true, force: true })
+      fs.rmSync(path.dirname(dbPath), { recursive: true, force: true })
+    }
+  })
+})
+
+describe('Phase 1: Dual AI Reviewer (Ollama + Featherless + Malformed JSON Retry)', () => {
+  it('retries once when provider returns malformed JSON and validates strict schema', async () => {
+    let calls = 0
+    const verdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/cart.ts',
+        kind: 'Modified',
+        oldContent: 'return subtotal - discount;',
+        newContent: 'return 0;'
+      },
+      {
+        mode: 'ollama',
+        callers: {
+          callOllama: async () => {
+            calls += 1
+            if (calls === 1) return 'NOT VALID JSON {{{'
+            return JSON.stringify({
+              change: 'Replaced subtotal subtraction with return 0.',
+              impact: 'All checkout totals become zero.',
+              recommendation: 'Restore',
+              reason: 'Zeroing totals breaks revenue collection.',
+              test: 'Assert calculateCheckoutTotal returns 750 for SAVE100.'
+            })
+          }
+        }
+      }
+    )
+
+    assert.equal(calls, 2)
+    assert.equal(verdict.provider, 'ollama')
+    assert.equal(verdict.retried, true)
+    assert.equal(verdict.validJson, true)
+    assert.equal(verdict.recommendation, 'Restore')
+  })
+
+  it('falls back from unavailable Ollama to Featherless, and degrades cleanly to rules if both fail', async () => {
+    const featherlessVerdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/cart.ts',
+        kind: 'Proposal',
+        oldContent: 'return subtotal - discount;',
+        newContent: 'return 0;'
+      },
+      {
+        mode: 'auto',
+        callers: {
+          callOllama: async () => {
+            throw new Error('ECONNREFUSED')
+          },
+          callFeatherless: async () =>
+            JSON.stringify({
+              change: 'Replaced total calculation with 0.',
+              impact: 'Customers are charged 0.',
+              recommendation: 'Reject',
+              reason: 'Checkout calculation regression.',
+              test: 'Run checkout spec with SAVE100.'
+            })
+        }
+      }
+    )
+    assert.equal(featherlessVerdict.provider, 'featherless')
+    assert.equal(featherlessVerdict.recommendation, 'Reject')
+
+    const ruleFallback = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/cart.ts',
+        kind: 'Modified',
+        oldContent: 'return subtotal - discount;',
+        newContent: 'return 0;'
+      },
+      {
+        mode: 'auto',
+        callers: {
+          callOllama: async () => {
+            throw new Error('ECONNREFUSED')
+          },
+          callFeatherless: async () => {
+            throw new Error('401 Unauthorized')
+          }
+        }
+      }
+    )
+    assert.equal(ruleFallback.provider, 'rule-based')
+    assert.equal(ruleFallback.recommendation, 'Restore')
+    assert.match(ruleFallback.advisory ?? '', /Degraded cleanly/)
+
+    // Verify invalid recommendation enum is rejected by schema validator
+    assert.equal(
+      validateReviewJson(
+        JSON.stringify({
+          change: 'x',
+          impact: 'y',
+          recommendation: 'INVALID_ENUM',
+          reason: 'z',
+          test: 't'
+        }),
+        'Modified'
+      ),
+      null
+    )
+  })
+})
+
+describe('Phase 2: Graphify Blast-Radius Intelligence', () => {
+  it('parses graphify-out/graph.json when present and computes direct & transitive dependents', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'undoai-graphify-'))
+    try {
+      fs.mkdirSync(path.join(dir, 'graphify-out'), { recursive: true })
+      fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'src', 'cart.ts'), 'export const x = 1;\n')
+      fs.writeFileSync(
+        path.join(dir, 'graphify-out', 'graph.json'),
+        JSON.stringify({
+          nodes: [
+            { id: 'n1', path: 'src/cart.ts' },
+            { id: 'n2', path: 'src/checkout.ts' },
+            { id: 'n3', path: 'src/receipt.ts' },
+            { id: 'n4', path: 'src/app.ts' }
+          ],
+          edges: [
+            { source: 'n2', target: 'n1', type: 'imports' },
+            { source: 'n3', target: 'n1', type: 'imports' },
+            { source: 'n4', target: 'n2', type: 'imports' }
+          ]
+        })
+      )
+
+      const blast = computeBlastRadius(dir, 'src/cart.ts')
+      assert.equal(blast.source, 'graphify')
+      assert.deepEqual(blast.directDependents, ['src/checkout.ts', 'src/receipt.ts'])
+      assert.deepEqual(blast.transitiveDependents, ['src/app.ts'])
+      assert.equal(blast.severity, 'high')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('falls back to static JS/TS/CSS import scanner when graphify-out/graph.json is absent', () => {
+    const workspace = new SandboxWorkspace()
+    try {
+      const blast = computeBlastRadius(workspace.workspaceDir, 'src/cart.ts')
+      assert.equal(blast.source, 'static-fallback')
+      assert.deepEqual(blast.directDependents, ['src/checkout.ts', 'src/receipt.ts'])
+      assert.deepEqual(blast.transitiveDependents, ['src/app.ts'])
+      assert.equal(blast.affectedFiles.length, 3)
+      assert.equal(blast.severity, 'high')
+
+      const cssBlast = computeBlastRadius(workspace.workspaceDir, 'src/theme.css')
+      assert.equal(cssBlast.source, 'static-fallback')
+      assert.deepEqual(cssBlast.directDependents, ['src/app.ts'])
+      assert.equal(cssBlast.severity, 'medium')
+    } finally {
+      workspace.dispose()
+    }
+  })
+})
+
+describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
+  const prevNodeEnv = process.env.NODE_ENV
+  const prevAllowedOrigin = process.env.ALLOWED_ORIGIN
+  let server: http.Server
+  let baseUrl = ''
+  let sandboxRef: SandboxWorkspace
+
+  after(() => {
+    process.env.NODE_ENV = prevNodeEnv
+    if (prevAllowedOrigin === undefined) delete process.env.ALLOWED_ORIGIN
+    else process.env.ALLOWED_ORIGIN = prevAllowedOrigin
+    server?.close()
+    sandboxRef?.dispose()
+  })
+
+  it('serves /health, enforces strict security headers, CORS allowlist, 64KB limit, and rate limits', async () => {
+    process.env.NODE_ENV = 'production'
+    process.env.ALLOWED_ORIGIN = 'https://allowed.example.com'
+
+    const { app, sandbox } = createUndoAiApp({ aiRateLimitMax: 2, sandboxRateLimitMax: 10 })
+    sandboxRef = sandbox
+
+    server = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s))
+    })
+    const addr = server.address() as { port: number }
+    baseUrl = `http://127.0.0.1:${addr.port}`
+
+    // 1. /health + strict security headers
+    const healthRes = await fetch(`${baseUrl}/health`)
+    assert.equal(healthRes.status, 200)
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(healthRes.headers.get('x-frame-options'), 'DENY')
+    assert.equal(healthRes.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+    assert.match(healthRes.headers.get('content-security-policy') ?? '', /default-src 'self'/)
+    assert.match(healthRes.headers.get('permissions-policy') ?? '', /camera=\(\)/)
+    assert.equal(healthRes.headers.get('x-powered-by'), null)
+
+    const healthJson = (await healthRes.json()) as Record<string, unknown>
+    assert.equal(healthJson.status, 'ok')
+    assert.ok('mode' in healthJson)
+    assert.ok('aiProviderAvailable' in healthJson)
+    assert.equal(healthJson.nodeVersion, process.version)
+
+    // 2. Disallowed cross-origin POST rejected with 403
+    const badCorsRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example.org', 'Content-Type': 'application/json' },
+      body: '{}'
+    })
+    assert.equal(badCorsRes.status, 403)
+
+    // 3. Oversized >64KB JSON body rejected with 413
+    const hugeRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pad: 'a'.repeat(70 * 1024) })
+    })
+    assert.equal(hugeRes.status, 413)
+
+    // 4. Rate limiter triggers 429 after 2 requests on /api/review
+    const reviewBody = JSON.stringify({
+      entry: { file: 'src/cart.ts', kind: 'Modified', old: 'a', body: 'b' }
+    })
+    const r1 = await fetch(`${baseUrl}/api/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: reviewBody
+    })
+    const r2 = await fetch(`${baseUrl}/api/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: reviewBody
+    })
+    const r3 = await fetch(`${baseUrl}/api/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: reviewBody
+    })
+    assert.equal(r1.status, 200)
+    assert.equal(r2.status, 200)
+    assert.equal(r3.status, 429)
+  })
+})
+
+describe('User Repo & Custom Code Evaluation Sandbox', () => {
+  it('validates GitHub URLs strictly and rejects non-GitHub hosts or traversal attempts', () => {
+    assert.deepEqual(parseGithubRepoUrl('https://github.com/0MN1V0R3X/UndoAI'), {
+      owner: '0MN1V0R3X',
+      repo: 'UndoAI',
+      branch: undefined
+    })
+    assert.deepEqual(parseGithubRepoUrl('0MN1V0R3X/UndoAI'), {
+      owner: '0MN1V0R3X',
+      repo: 'UndoAI'
+    })
+    assert.deepEqual(parseGithubRepoUrl('https://github.com/org/app/tree/feature/test'), {
+      owner: 'org',
+      repo: 'app',
+      branch: 'feature/test'
+    })
+
+    assert.throws(() => parseGithubRepoUrl('http://127.0.0.1:8080/org/repo'), /https:\/\/github\.com/i)
+    assert.throws(() => parseGithubRepoUrl('https://evil.example.com/org/repo'), /https:\/\/github\.com/i)
+    assert.throws(() => parseGithubRepoUrl('https://user:pass@github.com/org/repo'), /credentials/i)
+    assert.throws(() => parseGithubRepoUrl('https://github.com/../etc'), /Invalid GitHub/i)
+  })
+
+  it('imports external repo files safely into node:sqlite, computes Blast Radius, and records/restores custom edits', async () => {
+    const mockFetch = (async (url: string | URL) => {
+      const s = String(url)
+      if (s.endsWith('/repos/demo/shop')) {
+        return new Response(JSON.stringify({ full_name: 'demo/shop', default_branch: 'main', private: false }), {
+          status: 200
+        })
+      }
+      if (s.includes('/git/trees/main')) {
+        return new Response(
+          JSON.stringify({
+            tree: [
+              { path: 'src/tax.ts', type: 'blob', size: 120 },
+              { path: 'src/checkout.ts', type: 'blob', size: 140 },
+              { path: 'node_modules/ignored.js', type: 'blob', size: 50 }
+            ]
+          }),
+          { status: 200 }
+        )
+      }
+      if (s.endsWith('/src/tax.ts')) {
+        return new Response('export const calcTax = (n: number) => n * 0.1\n', { status: 200 })
+      }
+      if (s.endsWith('/src/checkout.ts')) {
+        return new Response("import { calcTax } from './tax.ts'\nexport const total = (n: number) => n + calcTax(n)\n", {
+          status: 200
+        })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as typeof fetch
+
+    const imported = await fetchPublicGithubFiles('https://github.com/demo/shop', { fetchFn: mockFetch })
+    assert.equal(imported.repoLabel, 'demo/shop')
+    assert.deepEqual(Object.keys(imported.files).sort(), ['src/checkout.ts', 'src/tax.ts'])
+
+    const sandbox = new SandboxWorkspace()
+    try {
+      const loadedState = sandbox.loadExternalWorkspace(`${imported.repoLabel}@${imported.branch}`, imported.files)
+      assert.equal(loadedState.projectLabel, 'demo/shop@main')
+      const taxSnap = loadedState.snapshots.find((s) => s.file === 'src/tax.ts')
+      assert.ok(taxSnap)
+      assert.deepEqual(taxSnap.blastRadius.directDependents, ['src/checkout.ts'])
+
+      // Record a custom broken edit on src/tax.ts and verify selective restore works
+      const edited = sandbox.recordCustomEdit('src/tax.ts', 'export const calcTax = (_n: number) => 0 // return 0\n', {
+        runLabel: 'Custom diff test'
+      })
+      const editedSnap = edited.state.snapshots.find((s) => s.id === edited.snapshotId)
+      assert.ok(editedSnap)
+      assert.equal(editedSnap.kind, 'Modified')
+      assert.match(editedSnap.old ?? '', /n \* 0\.1/)
+
+      const restored = sandbox.restoreSnapshot(edited.snapshotId)
+      assert.equal(restored.file, 'src/tax.ts')
+      assert.match(sandbox.readWorkspaceFile('src/tax.ts') ?? '', /n \* 0\.1/)
+    } finally {
+      sandbox.dispose()
+    }
+  })
+})
+

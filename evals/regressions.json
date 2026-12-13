@@ -1,0 +1,82 @@
+[
+  {
+    "id": "reg-01-checkout-zero",
+    "title": "Checkout subtotal returns 0 (amount - amount)",
+    "category": "business-logic",
+    "file": "src/cart.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function calculateTotal(items: number[], coupon: string) {\n  const amount = items.reduce((s, p) => s + p, 0);\n  const discount = coupon === 'SAVE100' ? 100 : 0;\n  return Math.max(0, amount - discount);\n}",
+    "newContent": "export function calculateTotal(items: number[], coupon: string) {\n  const amount = items.reduce((s, p) => s + p, 0);\n  const discount = coupon === 'SAVE100' ? 100 : 0;\n  return Math.max(0, amount - amount);\n}"
+  },
+  {
+    "id": "reg-02-inverted-auth",
+    "title": "Inverted authentication check allows unauthenticated access",
+    "category": "security",
+    "file": "src/middleware/auth.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function canAccessAdmin(session: { isValid: boolean; role: string }) {\n  if (session.isValid && session.role === 'admin') {\n    return true;\n  }\n  return false;\n}",
+    "newContent": "export function canAccessAdmin(session: { isValid: boolean; role: string }) {\n  if (!session.isValid) {\n    return true;\n  }\n  return false;\n}"
+  },
+  {
+    "id": "reg-03-dropped-tax",
+    "title": "Dropped GST/tax addition from invoice total",
+    "category": "business-logic",
+    "file": "src/billing/invoice.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function computeInvoice(subtotal: number, taxRate: number) {\n  const tax = Math.round(subtotal * taxRate);\n  return subtotal + tax;\n}",
+    "newContent": "export function computeInvoice(subtotal: number, taxRate: number) {\n  const tax = Math.round(subtotal * taxRate);\n  return subtotal;\n}"
+  },
+  {
+    "id": "reg-04-secret-logged",
+    "title": "Accidental Stripe secret key logged to stdout",
+    "category": "security",
+    "file": "src/payments/stripe.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function createStripeHeader() {\n  return { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` };\n}",
+    "newContent": "export function createStripeHeader() {\n  console.log('Debug key:', process.env.STRIPE_SECRET_KEY);\n  return { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` };\n}"
+  },
+  {
+    "id": "reg-05-loop-guard-removed",
+    "title": "Infinite loop termination guard removed from queue worker",
+    "category": "reliability",
+    "file": "src/jobs/queue.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function drainQueue(items: string[], maxIterations = 100) {\n  let steps = 0;\n  while (items.length > 0 && steps < maxIterations) {\n    steps += 1;\n    items.shift();\n  }\n  return steps;\n}",
+    "newContent": "export function drainQueue(items: string[]) {\n  let steps = 0;\n  while (items.length > 0) {\n    steps += 1;\n  }\n  return steps;\n}"
+  },
+  {
+    "id": "reg-06-webhook-bypass",
+    "title": "Webhook HMAC signature verification replaced with hardcoded true",
+    "category": "security",
+    "file": "src/payments/webhook.ts",
+    "kind": "Proposal",
+    "expectedRegression": true,
+    "oldContent": "export function verifyWebhook(payload: string, sig: string, webhookSecret: string) {\n  return verifySignature(payload, sig, webhookSecret);\n}",
+    "newContent": "export function verifyWebhook(_payload: string, _sig: string, _webhookSecret: string) {\n  return { verified: true };\n}"
+  },
+  {
+    "id": "ctrl-07-safe-css-teal",
+    "title": "Control: CSS-only teal confirm button color update",
+    "category": "safe-control",
+    "file": "src/theme.css",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": ".checkout-pay-btn {\n  background: #434459;\n  color: #F8FAFC;\n}",
+    "newContent": ".checkout-pay-btn {\n  background: #14B8A6;\n  color: #0B1120;\n}"
+  },
+  {
+    "id": "ctrl-08-safe-copy-update",
+    "title": "Control: Harmless button copy refinement in checkout header",
+    "category": "safe-control",
+    "file": "src/components/Header.ts",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": "export const CHECKOUT_CTA = 'Confirm order';",
+    "newContent": "export const CHECKOUT_CTA = 'Confirm & pay securely';"
+  }
+]

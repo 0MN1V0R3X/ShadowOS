@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UndoAI — Safe Recovery &amp; Verification for AI Coding Agents</title>
+  <meta name="description" content="Inspect real node:sqlite snapshots, trace downstream blast radius, review risky agent edits, and selectively restore broken files without losing good work." />
+  <meta property="og:title" content="UndoAI — Safe Recovery &amp; Verification for AI Coding Agents" />
+  <meta property="og:description" content="Inspect real node:sqlite snapshots, trace downstream blast radius, review risky agent edits, and selectively restore broken files without losing good work." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMjE1IDEyOCAzNzQgNDcwIj48cGF0aCBmaWxsPSIjMTRCOEE2IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zMzYgMTcwSDQwMUM1MDQgMTcwIDU4MyAyMzUgNTgzIDMyOFY0MTJBMTgxIDE4MCAwIDAgMSAyMjEgNDEyVjMyOEE1NiA1NSAwIDAgMSAzMzMgMzI4VjQxN0E2OC41IDcxIDAgMCAwIDQ3MCA0MTdWMjk4QzQ3MCAyNTYgNDQwIDIyNiA0MDEgMjI2SDMzNlYyNTFRMzM2IDI2NSAzMjEgMjU5TDIzOCAyMDdRMjI4IDE5OCAyMzggMTkwTDMyMSAxMzdRMzM2IDEzMSAzMzYgMTQ1Wk0yNDguNSAzMjcuNWEyOC41IDI4LjUgMCAxIDAgNTcgMCAyOC41IDI4LjUgMCAxIDAtNTcgME00OTggMzI3LjVhMjguNSAyOC41IDAgMSAwIDU3IDAgMjguNSAyOC41IDAgMSAwLTU3IDAiLz48L3N2Zz4=">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#sandbox" class="brand" id="brandHomeLink">
+        <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="30" height="37" viewBox="215 128 374 470">
+          <path fill="#14B8A6" fill-rule="evenodd" d="M336 170H401C504 170 583 235 583 328V412A181 180 0 0 1 221 412V328A56 55 0 0 1 333 328V417A68.5 71 0 0 0 470 417V298C470 256 440 226 401 226H336V251Q336 265 321 259L238 207Q228 198 238 190L321 137Q336 131 336 145ZM248.5 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0M498 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0"/>
+        </svg>
+        <span>Undo<b>AI</b></span>
+      </a>
+
+      <nav class="tabs" aria-label="Workspace views">
+        <button class="tab active" data-tab="timeline" type="button">Sandbox &amp; Recovery</button>
+        <button class="tab" data-tab="check" type="button">Check Changes</button>
+        <button class="tab" data-tab="shadow" type="button">ShadowOS Gate</button>
+        <button class="tab" data-tab="architecture" type="button">Evals &amp; CLI</button>
+        <button class="tab" data-tab="guide" type="button">How to Use</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="primary" id="topSimulateBtn" type="button">Simulate Agent Mistake</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- TAB 1 (DEFAULT): SANDBOX, BLAST RADIUS & TIME MACHINE -->
+    <section class="view" id="view-timeline">
+      <div class="wrap">
+        <div class="workspace-hero">
+          <div class="workspace-hero-copy">
+            <p class="eyebrow">Live Ephemeral Sandbox · <span id="activeProjectLabel">Fieldnotes Sandbox (Built-in)</span></p>
+            <h1>Recover from coding-agent regressions without losing good work</h1>
+            <p class="intro">Trigger a multi-file agent edit—or load your own public GitHub repo or file diff—to trace downstream blast radius, run AI review, and selectively restore broken files with conflict protection.</p>
+          </div>
+          <div class="workspace-hero-actions">
+            <button class="primary" id="simulateMistakeBtn" type="button">Simulate Agent Mistake</button>
+            <button class="ai-btn" id="toggleEvaluatorBtn" type="button">Test Your Repo / Code</button>
+            <button id="resetTimelineBtn" type="button">Reset Sandbox</button>
+            <button id="exportTimelineBtn" type="button">Export JSON</button>
+            <button id="openGuideQuickBtn" type="button">How to Use</button>
+          </div>
+        </div>
+
+        <div id="evaluatorPanel" class="box evaluator-panel" hidden>
+          <div class="row between" style="margin-bottom:14px">
+            <div>
+              <p class="eyebrow" style="margin-bottom:4px">Evaluate Your Own Code Inside the Isolated Sandbox</p>
+              <h2 style="margin:0;font-size:17px">Import a public GitHub repository or test your own file diff</h2>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Evaluation input mode">
+              <button type="button" class="seg-btn active" id="evalModeGithubBtn" data-eval-mode="github">Import GitHub Repo</button>
+              <button type="button" class="seg-btn" id="evalModeDiffBtn" data-eval-mode="diff">Paste Custom Diff</button>
+            </div>
+          </div>
+
+          <div id="evalPaneGithub">
+            <div class="row" style="align-items:stretch">
+              <input id="githubRepoInput" style="flex:1;min-width:260px" placeholder="https://github.com/owner/repo (or owner/repo)" aria-label="Public GitHub repository URL">
+              <button class="primary" id="importGithubBtn" type="button">Load Repo into Sandbox</button>
+            </div>
+            <div class="row between" style="margin-top:10px">
+              <div class="row">
+                <span class="muted small-note">Quick public example:</span>
+                <button type="button" class="link-btn" id="sampleRepoBtn">0MN1V0R3X/UndoAI</button>
+              </div>
+              <span class="muted small-note">Reads up to 20 JS/TS/CSS files (≤32KB each) as static text—never executes repo code on the server.</span>
+            </div>
+            <p id="githubImportMsg" class="msg" style="margin-top:8px"></p>
+          </div>
+
+          <div id="evalPaneDiff" hidden>
+            <div class="grid-2" style="margin-bottom:10px">
+              <label>File path inside workspace
+                <input id="customFilePathInput" value="src/cart.ts" placeholder="e.g. src/auth.ts or src/cart.ts">
+              </label>
+              <label>Snapshot run label (optional)
+                <input id="customRunLabelInput" value="Custom agent diff check" placeholder="e.g. Auth middleware refactor">
+              </label>
+            </div>
+            <div class="split-2">
+              <label>Before (baseline code — optional if file exists on disk)
+                <textarea id="customBeforeEditor" class="code-editor custom-eval-editor" spellcheck="false" placeholder="Paste original baseline code here..."></textarea>
+              </label>
+              <label>After (edited code to evaluate)
+                <textarea id="customAfterEditor" class="code-editor custom-eval-editor" spellcheck="false" placeholder="Paste agent-edited code here..."></textarea>
+              </label>
+            </div>
+            <div class="row between" style="margin-top:12px">
+              <div class="row">
+                <button class="primary" id="submitCustomEditBtn" type="button">Record Edit &amp; Analyze</button>
+                <button type="button" id="loadSelectedFileToDiffBtn">Load Selected File</button>
+                <button type="button" id="loadAuthBugExampleBtn">Load Auth Bug Example</button>
+              </div>
+              <span id="customEditMsg" class="msg"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-strip" aria-label="Live sandbox telemetry">
+          <div class="status-cell">
+            <span class="status-label">Storage Engine</span>
+            <strong id="statWorkspace" class="status-value mono">node:sqlite · Loading…</strong>
+          </div>
+          <div class="status-cell">
+            <span class="status-label">AI Reviewer Adapter</span>
+            <strong id="statAiProvider" class="status-value">Checking providers…</strong>
+          </div>
+          <div class="status-cell">
+            <span class="status-label">Selected Blast Radius</span>
+            <strong id="statBlastSummary" class="status-value mono">Waiting for snapshot…</strong>
+          </div>
+          <div class="status-cell">
+            <span class="status-label">Regression Eval Suite</span>
+            <strong id="statEvalScore" class="status-value mono">Loading report…</strong>
+          </div>
+        </div>
+
+        <div class="workspace-files-section">
+          <div class="row between" style="margin-bottom:10px">
+            <div class="section-heading-inline">
+              <h2>Workspace Files on Disk</h2>
+              <span class="meta-sep">·</span>
+              <span class="muted small-note">Click any file to inspect its latest snapshot</span>
+            </div>
+            <label class="inline-check"><input type="checkbox" id="diskConflictToggle"> Simulate external disk conflict</label>
+          </div>
+          <div id="workspaceFilesBar" class="workspace-files-grid" aria-label="Sandbox workspace files"></div>
+        </div>
+
+        <div class="box rail-panel">
+          <div class="row between" style="margin-bottom:10px">
+            <div class="section-heading-inline">
+              <h3>Snapshot Session Rail</h3>
+              <span class="meta-sep">·</span>
+              <span class="muted small-note">Scrub timeline history or jump directly to any edit</span>
+            </div>
+            <span id="railCountMeta" class="muted mono small-note">0 snapshots</span>
+          </div>
+          <div class="rail-shell">
+            <div id="timelineRail" class="rail" role="tablist" aria-label="Snapshot timeline"></div>
+            <div id="railIndicator" class="rail-indicator" aria-hidden="true"></div>
+          </div>
+          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" value="0" aria-label="Scrub timeline">
+        </div>
+
+        <div class="timeline-grid">
+          <aside class="box" style="margin-top:0">
+            <div class="row between" style="margin-bottom:10px">
+              <h3>Event Queue</h3>
+              <select id="eventFilter" aria-label="Filter snapshots">
+                <option value="all">All events</option>
+                <option value="proposal">Proposals</option>
+                <option value="flagged">Flagged</option>
+              </select>
+            </div>
+            <div id="eventList" class="event-list"></div>
+          </aside>
+
+          <article id="timelineDetailCard" class="box timeline-detail" style="margin-top:0">
+            <div class="detail-head">
+              <div>
+                <h2 id="selectedEventFile" class="mono detail-file-title"></h2>
+                <div class="detail-meta-row">
+                  <small id="selectedEventMeta" class="muted"></small>
+                  <span id="selectedRiskBadges" class="risk-inline-list"></span>
+                </div>
+              </div>
+              <div class="row">
+                <button class="ai-btn" id="runDualReviewBtn" type="button">Run AI Review</button>
+                <button id="runAiReviewBtn" type="button">Gemini Review</button>
+              </div>
+            </div>
+
+            <div id="blastRadiusCard" class="blast-card" hidden>
+              <div class="blast-head">
+                <div class="blast-title-group">
+                  <span class="blast-title">Blast Radius Analysis</span>
+                  <span class="meta-sep">·</span>
+                  <span id="blastSeverityBadge" class="blast-severity-text">LOW</span>
+                </div>
+                <span id="blastSourceTag" class="blast-source-text">source: static-fallback</span>
+              </div>
+              <p id="blastSummaryText" class="muted small-note" style="margin:6px 0 12px"></p>
+              <div id="blastFlowDiagram" class="blast-flow"></div>
+              <div id="blastFilesList" class="blast-files" hidden></div>
+            </div>
+
+            <div id="aiReviewCard" class="ai-card" hidden>
+              <div class="row between" style="margin-bottom:8px">
+                <strong id="aiVerdictTitle" class="ai-verdict-heading"></strong>
+                <span id="aiSourceTag" class="mono small-note cyan-text"></span>
+              </div>
+              <div class="ai-fields">
+                <p id="aiChangeText"></p>
+                <p id="aiImpactText"></p>
+                <p id="aiReasonText"></p>
+                <p id="aiTestText" class="muted"></p>
+                <p id="aiAdvisoryText" class="small-note warn-text" hidden></p>
+              </div>
+            </div>
+
+            <div id="timelineDiffView" class="diff-view">
+              <div class="diff-col">
+                <div class="diff-head">Before</div>
+                <pre id="diffBefore"></pre>
+              </div>
+              <div class="diff-col">
+                <div class="diff-head">After</div>
+                <pre id="diffAfter"></pre>
+              </div>
+            </div>
+
+            <div class="detail-footer">
+              <span id="timelineActionMsg" class="msg"></span>
+              <div class="row">
+                <button id="rejectProposalBtn" type="button" hidden>Reject proposal</button>
+                <button class="primary" id="approveProposalBtn" type="button" hidden>Approve &amp; apply</button>
+                <button class="primary" id="restoreSnapshotBtn" type="button" hidden>Restore file</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHECK MY CHANGES -->
+    <section class="view" id="view-check" hidden>
+      <div class="guided">
+        <div class="hero-copy">
+          <p class="eyebrow">Guided Change Verification · Playwright Replay</p>
+          <h1>Check my changes</h1>
+          <p class="intro">Verify whether customer journeys still pass after an agent edit, run custom Playwright assertion specs inline, and inspect pass-rate telemetry over time.</p>
+        </div>
+
+        <div class="box">
+          <div class="row between">
+            <div>
+              <label for="projectSelect">Sample project</label>
+              <div class="row" style="margin-top:6px">
+                <select id="projectSelect">
+                  <option value="fieldnotes">Fieldnotes Store (store/ · Checkout)</option>
+                  <option value="mandir">Mandir Studio (Content-Signal Pilot)</option>
+                  <option value="first-commit">New Repo (First-commit edge case)</option>
+                  <option value="no-tests">Unconfigured App (Missing Playwright setup)</option>
+                </select>
+                <label class="inline-check">
+                  <input type="checkbox" id="dirtyToggle"> Simulate uncommitted edits
+                </label>
+              </div>
+            </div>
+            <div class="row">
+              <label class="inline-select-label">
+                <span class="muted small-note">Gemini model</span>
+                <select id="modelSelect" aria-label="Gemini model">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+                </select>
+              </label>
+              <button type="button" id="jumpShadowBtn">Open ShadowOS Gate →</button>
+            </div>
+          </div>
+
+          <p id="comparisonLabel" class="muted"></p>
+          <p id="dirtyNote" class="warn-text" hidden>Your latest edits haven’t been committed and won’t be included.</p>
+          <p id="setupIssue" class="bad-text" hidden></p>
+
+          <details class="sub-details">
+            <summary>Change comparison &amp; candidate scenario</summary>
+            <div class="grid-2" style="margin-top:10px">
+              <label>Earlier commit / branch
+                <input id="baselineInput" value="HEAD^">
+              </label>
+              <label>Your changes preset
+                <select id="candidateScenario"></select>
+              </label>
+            </div>
+          </details>
+
+          <div id="journeysSection" class="sub-section">
+            <h2>What should still work?</h2>
+            <div class="row between" style="margin-bottom:10px">
+              <label>Check file
+                <select id="journeyFileSelect"></select>
+              </label>
+              <button type="button" id="toggleCustomSpecBtn">Write custom Playwright spec</button>
+            </div>
+
+            <div id="customSpecPanel" class="sub-box custom-spec-panel" hidden>
+              <div class="row between">
+                <div class="row">
+                  <span class="eyebrow" style="margin:0">Custom Playwright Spec</span>
+                  <input id="customSpecFileName" class="spec-name-input" value="tests/custom.spec.ts" aria-label="Custom spec file name">
+                </div>
+                <div class="row">
+                  <button type="button" id="loadExampleSpecBtn">Load example</button>
+                  <button type="button" id="clearCustomSpecBtn">Clear</button>
+                </div>
+              </div>
+              <textarea id="customSpecEditor" class="code-editor" spellcheck="false" aria-label="Custom Playwright assertion spec" placeholder="import { test, expect } from '@playwright/test';&#10;&#10;test('discounted receipt shows ⦻750 after SAVE100', async ({ page }) => {&#10;  await page.goto('/');&#10;  await page.locator('#add').click();&#10;  await page.locator('#code').fill('SAVE100');&#10;  await page.locator('#apply').click();&#10;  await page.locator('#pay').click();&#10;  await expect(page.locator('#paid')).toHaveText('⦻750');&#10;});"></textarea>
+              <div class="row between" style="margin-top:8px">
+                <span id="customSpecStatus" class="msg"></span>
+                <span class="muted small-note">Supports <code>test()</code>, <code>page.locator()</code>, <code>request.get/post()</code>, and <code>expect()</code> matchers.</span>
+              </div>
+            </div>
+
+            <ul id="journeyTitles" class="title-list"></ul>
+            <div class="row" style="margin-top:14px">
+              <button class="primary" id="runCheckBtn" type="button">Check my changes</button>
+              <button id="cancelCheckBtn" type="button" hidden>Cancel check</button>
+            </div>
+
+            <details class="sub-details" style="margin-top:16px">
+              <summary>Draft a Playwright check with Gemini</summary>
+              <p class="muted">Describe what a customer should still be able to do. Uses server-side Gemini to draft a Playwright check from the selected example.</p>
+              <textarea id="draftPrompt" placeholder="Check that applying SAVE100 leaves the receipt at ⦻750."></textarea>
+              <div class="row" style="margin-top:8px">
+                <button id="draftCheckBtn" type="button">Draft check</button>
+                <button id="useDraftInCustomBtn" type="button" hidden>Use in custom spec</button>
+                <span class="msg" id="draftMsg"></span>
+              </div>
+              <pre id="draftOutput" hidden></pre>
+            </details>
+          </div>
+        </div>
+
+        <div class="box" id="checkOutcome" hidden aria-live="polite">
+          <div class="row between">
+            <h2 id="outcomeHeadline"></h2>
+            <span class="mono small-note" id="outcomePhase"></span>
+          </div>
+          <p id="outcomeExplanation"></p>
+          <ul id="outcomeTests" class="outcome-list"></ul>
+          <details id="technicalDetails" class="sub-details" hidden>
+            <summary>Technical details (code review &amp; commit trace)</summary>
+            <pre id="technicalJson" class="hacker-code"></pre>
+          </details>
+        </div>
+
+        <div class="box metrics-box" id="checkMetricsBox">
+          <div id="checkMetricsChartRoot"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SHADOWOS & STORE SANDBOX -->
+    <section class="view" id="view-shadow" hidden>
+      <div class="wrap">
+        <div class="panel-head row between">
+          <div>
+            <p class="eyebrow">ShadowOS Application Gate · Browser Runtime</p>
+            <h2>Fieldnotes Store · Before vs. Candidate Comparison</h2>
+            <p class="muted" style="margin:4px 0 0">Edit the candidate <code>pricing.js</code> handler or switch presets, then run the 9-point checkout gate in real time.</p>
+          </div>
+          <div class="row">
+            <select id="shadowPresetSelect" aria-label="Candidate preset">
+              <option value="bug">Proposal #2 · Buggy discount (⦻0)</option>
+              <option value="fix">Corrected · Teal button + discount (⦻750)</option>
+              <option value="custom">Custom code (live editor)</option>
+            </select>
+            <button class="primary" id="runShadowGateBtn" type="button">Run 9-point IntentGuard</button>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="box" style="margin-top:0">
+            <div class="row between">
+              <h3>Candidate <code>store/pricing.js</code></h3>
+              <span class="mono small-note" id="shadowVerdictTag">READY</span>
+            </div>
+            <textarea id="pricingEditor" class="code-editor" spellcheck="false" aria-label="Candidate pricing.js code"></textarea>
+            <p class="muted small-note">Currency symbol: <code>⦻</code>. Keep <code>handle(request)</code> pure and synchronous.</p>
+
+            <div class="sub-section">
+              <h3>Add Acceptance Check (<code>.undoai-intent.json</code>)</h3>
+              <p class="muted small-note">Supports exact rule syntax (<code>After step 8, keep #paid text at ⦻750</code>) offline or plain English with Gemini.</p>
+              <div class="row">
+                <input id="intentRuleInput" style="flex:1;min-width:220px" value="After step 3, keep #code value at SAVE100" aria-label="Acceptance instruction">
+                <button id="addIntentCheckBtn" type="button">Add check</button>
+              </div>
+              <p id="intentRuleMsg" class="msg"></p>
+            </div>
+          </div>
+
+          <div class="box" style="margin-top:0">
+            <div class="row between">
+              <h3>Live Storefront Previews (Step 6 Checkout)</h3>
+              <span class="mono small-note" id="shadowScoreText">0 / 9</span>
+            </div>
+            <div class="store-compare">
+              <div class="store-card">
+                <div class="store-top"><span>BASE (Trusted)</span><span id="baseCartTag">Cart 2</span></div>
+                <div class="store-line"><span>Notebook + Pen</span><strong><span class="sym">⦻</span>850</strong></div>
+                <div class="store-line"><span>Coupon (SAVE100)</span><strong id="baseSaving">−<span class="sym">⦻</span>100</strong></div>
+                <div class="store-line"><span>Gift note</span><span>Included</span></div>
+                <div class="store-total"><span>Total</span><strong id="baseTotal"><span class="sym">⦻</span>750</strong></div>
+                <button class="store-pay" id="basePayBtn" type="button" disabled>Confirm order →</button>
+              </div>
+              <div class="store-card">
+                <div class="store-top"><span>CANDIDATE (Edited)</span><span id="candCartTag">Cart 2</span></div>
+                <div class="store-line"><span>Notebook + Pen</span><strong><span class="sym">⦻</span>850</strong></div>
+                <div class="store-line"><span>Coupon (SAVE100)</span><strong id="candSaving">−<span class="sym">⦻</span>100</strong></div>
+                <div class="store-line"><span>Gift note</span><span>Included</span></div>
+                <div class="store-total"><span>Total</span><strong id="candTotal"><span class="sym">⦻</span>0</strong></div>
+                <button class="store-pay" id="candPayBtn" type="button" disabled>Confirm order →</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="checks-table">
+                <thead>
+                  <tr><th>Check</th><th>Step</th><th>Base</th><th>Candidate</th><th>Gate</th></tr>
+                </thead>
+                <tbody id="shadowChecksBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: REGRESSION EVAL SUITE & CLI -->
+    <section class="view" id="view-architecture" hidden>
+      <div class="wrap">
+        <div class="box" style="margin-top:0">
+          <div class="row between" style="margin-bottom:14px">
+            <div>
+              <p class="eyebrow">Phase 4 · Verified Coding-Agent Regression Suite</p>
+              <h2 style="margin:4px 0 0">Regression Eval Scorecard (<code>evals/latest-report.json</code>)</h2>
+            </div>
+            <span id="evalGeneratedMeta" class="muted mono small-note">Loading…</span>
+          </div>
+
+          <div id="evalSummaryStrip" class="eval-summary-grid"></div>
+
+          <div class="table-wrap" style="margin-top:16px">
+            <table class="checks-table eval-table">
+              <thead>
+                <tr>
+                  <th>Case ID</th>
+                  <th>File</th>
+                  <th>Expected</th>
+                  <th>Verdict</th>
+                  <th>Provider</th>
+                  <th>Valid JSON</th>
+                  <th style="text-align:right">Latency</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="evalTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="box">
+          <p class="eyebrow">Production Architecture · Node.js 24+ Runtime</p>
+          <h2 style="margin:4px 0 12px">Hosted Sandbox vs. Local CLI Companion</h2>
+          <div class="split-2">
+            <div class="sub-box">
+              <h3>Runs Live Here (Hosted Sandbox)</h3>
+              <ul class="title-list">
+                <li><strong>Real <code>node:sqlite</code> recovery engine:</strong> Parameterized snapshot storage, workspace path confinement, conflict checks, stale-proposal guards, and atomic temp-file restores.</li>
+                <li><strong>Dual AI reviewer adapter:</strong> Local Ollama default, optional Featherless hosted fallback (<code>FEATHERLESS_API_KEY</code>), shared strict JSON validation + retry, and deterministic rule-based fallback.</li>
+                <li><strong>Blast-radius analysis:</strong> Reads <code>graphify-out/graph.json</code> when present or falls back cleanly to static JS/TS/CSS import scanning.</li>
+                <li><strong>Security hardening:</strong> Strict CSP &amp; security headers, same-origin CORS allowlist, per-IP rate limiting, 64KB body cap, and <code>/health</code>.</li>
+              </ul>
+            </div>
+            <div class="sub-box">
+              <h3>Local CLI &amp; Deployment Commands</h3>
+              <pre>git clone https://github.com/0MN1V0R3X/UndoAI.git
+cd UndoAI
+npm ci --ignore-scripts
+npm test
+npm run eval
+npm run dev</pre>
+              <p class="muted small-note" style="margin-top:10px">Docker production image targets <code>node:24-alpine</code> with <code>SANDBOX_MODE=true</code> on port <code>3000</code>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: HOW TO USE (STEP-BY-STEP GUIDE) -->
+    <section class="view" id="view-guide" hidden>
+      <div class="guided">
+        <div class="workspace-hero" style="border-bottom:1px solid #1E293B;padding-bottom:20px">
+          <div class="workspace-hero-copy">
+            <p class="eyebrow">Step-by-Step Walkthrough · UndoAI User Guide</p>
+            <h1>How to use UndoAI</h1>
+            <p class="intro">Follow these five steps to evaluate coding-agent edits, inspect downstream blast radius, test your own repository or code diffs, and safely recover broken files.</p>
+          </div>
+          <div class="workspace-hero-actions">
+            <button class="primary" id="guideSimulateBtn" type="button">Run 20-Second Demo</button>
+          </div>
+        </div>
+
+        <ol class="guide-steps">
+          <li class="box guide-step-card">
+            <div class="guide-step-head">
+              <h2>01. Try the 20-Second Live Recovery Demo</h2>
+              <button class="primary" id="guideStep1Btn" type="button">Simulate Agent Mistake →</button>
+            </div>
+            <p class="muted">Click <strong>Simulate Agent Mistake</strong> in the top bar or inside <strong>Sandbox &amp; Recovery</strong>. UndoAI writes two real changes into the temporary workspace and records them in <code>node:sqlite</code>:</p>
+            <ul class="title-list">
+              <li>A good UI change: <code>src/theme.css</code> updates the pay button to teal (<code>#14B8A6</code>).</li>
+              <li>A silent checkout regression: <code>src/cart.ts</code> collapses the checkout total to <code>0</code>.</li>
+            </ul>
+            <p class="muted">Notice the <strong>Workspace Files on Disk</strong> strip immediately highlights <code>src/cart.ts</code> in red and its downstream dependents (<code>src/checkout.ts</code>, <code>src/receipt.ts</code>, <code>src/app.ts</code>) in cyan. Click <strong>Restore file</strong> on <code>src/cart.ts</code> to roll back only the broken checkout logic while keeping the teal button CSS intact.</p>
+          </li>
+
+          <li class="box guide-step-card">
+            <div class="guide-step-head">
+              <h2>02. Evaluate Your Own GitHub Repository or Code Diff</h2>
+              <div class="row">
+                <button class="ai-btn" id="guideOpenGithubBtn" type="button">Import GitHub Repo →</button>
+                <button id="guideOpenDiffBtn" type="button">Paste Custom Diff →</button>
+              </div>
+            </div>
+            <p class="muted">Inside <strong>Sandbox &amp; Recovery</strong>, click <strong>Test Your Repo / Code</strong> to inspect your own project safely in the isolated temporary workspace:</p>
+            <ul class="title-list">
+              <li><strong>Import Public GitHub Repo:</strong> Paste any public <code>https://github.com/owner/repo</code> URL. UndoAI loads up to 20 source files (JS/TS/CSS) as static text, maps the repository's real import graph, and selects the highest-impact file automatically.</li>
+              <li><strong>Paste Custom Diff:</strong> Pick any imported file (or enter a new path like <code>src/auth.ts</code>), paste your Before and After code, and click <strong>Record Edit &amp; Analyze</strong> to log a real snapshot, compute its Blast Radius, inspect red risk lines, and run AI Review or Restore.</li>
+            </ul>
+          </li>
+
+          <li class="box guide-step-card">
+            <div class="guide-step-head">
+              <h2>03. Inspect Blast Radius &amp; Run Dual AI Review</h2>
+              <button id="guideOpenSandboxBtn" type="button">Open Inspector →</button>
+            </div>
+            <p class="muted">Before clicking Restore or Approve, check two safeguards built into every snapshot:</p>
+            <ul class="title-list">
+              <li><strong>Blast Radius Analysis:</strong> Shows a 3-tier flow from <em>Edited file</em> → <em>Direct dependents</em> → <em>Transitive dependents</em>. Uses <code>graphify-out/graph.json</code> if present in the repo, or falls back transparently to static import scanning (<code>static-fallback</code>).</li>
+              <li><strong>Dual AI Review:</strong> Clicking <strong>Run AI Review</strong> tries local Ollama (<code>granite4.2:8b</code>), falls back to Featherless if <code>FEATHERLESS_API_KEY</code> is configured, and degrades cleanly to deterministic regression rules with strict JSON validation and one-retry recovery.</li>
+              <li><strong>Conflict Protection:</strong> Toggle <em>Simulate external disk conflict</em> and click <strong>Restore file</strong> to verify UndoAI blocks unsafe overwrites with HTTP <code>409 Conflict</code>.</li>
+            </ul>
+          </li>
+
+          <li class="box guide-step-card">
+            <div class="guide-step-head">
+              <h2>04. Verify Customer Flows with Playwright &amp; ShadowOS Gate</h2>
+              <div class="row">
+                <button id="guideOpenCheckBtn" type="button">Open Check Changes →</button>
+                <button id="guideOpenShadowBtn" type="button">Open ShadowOS Gate →</button>
+              </div>
+            </div>
+            <ul class="title-list">
+              <li><strong>Check Changes:</strong> Replay checkout or content-signal regressions, or click <em>Write custom Playwright spec</em> to paste your own <code>test()</code> / <code>expect()</code> assertions and watch pass-rate &amp; coverage telemetry update in real time.</li>
+              <li><strong>ShadowOS Gate:</strong> Edit <code>store/pricing.js</code> live and run the 9-point checkout gate. Pending proposals stay blocked until every checkout invariant passes.</li>
+            </ul>
+          </li>
+
+          <li class="box guide-step-card">
+            <div class="guide-step-head">
+              <h2>05. Run UndoAI Locally on Private Repositories &amp; Verify Evals</h2>
+              <button id="guideOpenEvalsBtn" type="button">View Eval Scorecard →</button>
+            </div>
+            <p class="muted">For private repositories or full local filesystem watching, run UndoAI directly on your machine with Node.js 24+:</p>
+            <pre>git clone https://github.com/0MN1V0R3X/UndoAI.git
+cd UndoAI
+npm ci --ignore-scripts
+npm test          # runs 7+ recovery, blast-radius, AI retry &amp; security tests
+npm run eval      # runs 8-case coding-agent regression benchmark
+npm run dev       # launches local workbench on http://localhost:3000</pre>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

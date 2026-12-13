@@ -35,10 +35,16 @@ Usage:
   undoai generate <folder> --playwright <example.spec.ts> "<instruction>"
       Print a draft Playwright test for review.
 
+  undoai eval
+      Run the 8-case coding-agent regression evaluation suite.
+
+  undoai web [--no-open]
+      Start the full-stack ShadowOS / UndoAI Web Workbench on port 3000.
+
   undoai doctor
       Check Node.js, Chrome/Edge, Playwright, QuickJS, and Ollama readiness.
 
-  undoai test [all|core|app|ui|intent|hub|branch]
+  undoai test [all|core|app|ui|intent|hub|web|branch]
       Run automated verification suites.`)
 }
 
@@ -137,13 +143,14 @@ async function cmdGenerate(args, flags) {
 function cmdTest(args) {
   const scope = (args[0] || 'all').toLowerCase()
   const suites = {
-    branch: ['branch-check-test.cjs'],
-    core: ['test.cjs', 'shadow-test.cjs'],
-    app: ['app-test.cjs', 'app-ui-test.cjs'],
-    ui: ['app-ui-test.cjs'],
-    intent: ['intent-generate-test.cjs'],
-    hub: ['hub-test.cjs'],
-    all: ['test.cjs', 'shadow-test.cjs', 'app-test.cjs', 'app-ui-test.cjs', 'intent-generate-test.cjs', 'hub-test.cjs', 'branch-check-test.cjs']
+    branch: [['branch-check-test.cjs']],
+    core: [['test.cjs'], ['shadow-test.cjs']],
+    app: [['app-test.cjs'], ['app-ui-test.cjs']],
+    ui: [['app-ui-test.cjs']],
+    intent: [['intent-generate-test.cjs']],
+    hub: [['hub-test.cjs']],
+    web: [['--test', 'tests/undoai.test.ts']],
+    all: [['test.cjs'], ['shadow-test.cjs'], ['app-test.cjs'], ['app-ui-test.cjs'], ['intent-generate-test.cjs'], ['hub-test.cjs'], ['--test', 'tests/undoai.test.ts'], ['branch-check-test.cjs']]
   }
   const list = suites[scope]
   if (!list) {
@@ -151,9 +158,10 @@ function cmdTest(args) {
     process.exitCode = 1
     return
   }
-  for (const script of list) {
-    console.log('\n==> node', script)
-    const res = spawnSync(process.execPath, [path.join(rootDir, script)], { cwd: rootDir, stdio: 'inherit' })
+  for (const parts of list) {
+    const argv = parts.map((p, i) => (i === parts.length - 1 ? path.join(rootDir, p) : p))
+    console.log('\n==> node', parts.join(' '))
+    const res = spawnSync(process.execPath, argv, { cwd: rootDir, stdio: 'inherit' })
     if (res.status !== 0) {
       process.exitCode = res.status || 1
       return
@@ -190,6 +198,12 @@ async function main() {
     await cmdGenerate(rest, flags)
   } else if (cmd === 'doctor') {
     await cmdDoctor()
+  } else if (cmd === 'eval') {
+    const res = spawnSync(process.execPath, [path.join(rootDir, 'evals', 'run-eval.mjs')], { cwd: rootDir, stdio: 'inherit' })
+    process.exitCode = res.status ?? 0
+  } else if (cmd === 'web') {
+    const res = spawnSync(process.execPath, [path.join(rootDir, 'server.ts')], { cwd: rootDir, stdio: 'inherit' })
+    process.exitCode = res.status ?? 0
   } else if (cmd === 'test') {
     cmdTest(rest)
   } else if (fs.existsSync(cmd) && fs.statSync(cmd).isDirectory()) {

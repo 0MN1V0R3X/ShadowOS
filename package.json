@@ -16,10 +16,39 @@
     "test": "node test.cjs && node shadow-test.cjs",
     "app": "node app-demo.cjs",
     "test:app": "node app-test.cjs && node app-ui-test.cjs",
-    "test:hub": "node hub-test.cjs"
+    "test:hub": "node hub-test.cjs",
+    "web": "tsx server.ts",
+    "web:start": "node server.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:web": "node --test tests/undoai.test.ts",
+    "eval": "node evals/run-eval.mjs",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
     "playwright-core": "1.66.0",
-    "quickjs-emscripten": "0.31.0"
+    "quickjs-emscripten": "0.31.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "recharts": "^3.11.3",
+    "vite": "^8.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.28.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2"
   }
 }

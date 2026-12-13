@@ -22,6 +22,16 @@ export interface CheckProjectScenario {
   presets: CandidatePreset[]
 }
 
+export interface BlastRadiusSummary {
+  source: 'graphify' | 'static-fallback'
+  targetFile: string
+  directDependents: string[]
+  transitiveDependents: string[]
+  affectedFiles: string[]
+  severity: 'low' | 'medium' | 'high'
+  summary: string
+}
+
 export interface TimelineEntry {
   id: number
   file: string
@@ -32,6 +42,7 @@ export interface TimelineEntry {
   agent?: string
   old: string | null
   body: string | null
+  blastRadius?: BlastRadiusSummary
 }
 
 export const BASE_PRICING_CODE = `function handle(request) {

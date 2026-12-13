@@ -244,8 +244,22 @@ undoai test all
 npm test                       # Core recovery, proposals & QuickJS ShadowOS tests
 npm run test:app               # Application comparisons, assets & Playwright UI tests
 npm run test:hub               # Unified CLI, Hub API, cleanup & embedded UI tests
+npm run test:web               # Web workbench sandbox, blast-radius, AI retry & security tests
+npm run eval                   # 8-case coding-agent regression evaluation suite
+npm run lint                   # TypeScript typecheck (tsc --noEmit)
+npm run build                  # Build Web Workbench bundle into dist/
 node intent-generate-test.cjs  # Acceptance check generator & conflict protection test
 node demo.cjs --test           # Live local Ollama AI review & restore smoke test
+```
+
+### 7. Web Workbench (`server.ts`, Blast Radius & Evals)
+The integrated Express + Vite/React web workbench (`workbench.html`, `server.ts`, `src/`, `evals/`) adds:
+- **Ephemeral Public Sandbox (`SANDBOX_MODE=true`)**: Real temporary workspace backed by `node:sqlite`, conflict-checked atomic restores, and public GitHub repository import (`src/server/githubImport.ts`).
+- **Blast-Radius Intelligence (`src/server/blastRadius.ts`)**: Reads `graphify-out/graph.json` when available or scans JS/TS/CSS imports statically to trace direct and transitive dependents.
+- **Dual AI Reviewer & Security Hardening (`src/server/aiReviewer.ts`, `src/server/security.ts`)**: Local Ollama → optional Featherless/Gemini fallback with strict JSON validation, retry on malformed JSON, CSP/CORS/rate limiting, `/health`, and Docker support (`Dockerfile`).
+```bash
+cp .env.example .env   # optional AI provider keys
+npm run web            # dev workbench on http://localhost:3000 (or: npm run build && npm run web:start)
 ```
 
 ---
