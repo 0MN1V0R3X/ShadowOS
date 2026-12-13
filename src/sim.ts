@@ -1,4 +1,5 @@
-import { BASE_PRICING_CODE, BUGGY_PRICING_CODE, FIXED_PRICING_CODE, type TimelineEntry } from './scenarios'
+import { BASE_PRICING_CODE, BUGGY_PRICING_CODE, FIXED_PRICING_CODE, type TimelineEntry } from './scenarios.ts'
+import { evaluateSandboxedJs } from './safeJsEval.ts'
 
 export interface IntentCheck {
   name: string
@@ -54,25 +55,12 @@ export function normalizeCssColor(raw: string): string {
 
 export function executePricingHandler(source: string, bodyPayload: { coupon: string; items: number[] }): QuoteOutput {
   const code = source.replace(/^(\s*)export\s+(?=function\s)/gm, '$1')
-  // Shadow browser globals inside Function scope so preview snippets cannot reach browser APIs.
-  const runner = new Function(
-    'window',
-    'document',
-    'globalThis',
-    'fetch',
-    'localStorage',
-    'sessionStorage',
-    'XMLHttpRequest',
-    'WebSocket',
-    `"use strict";\n${code}\nif (typeof handle !== 'function') throw new Error('Define function handle(request).');\nreturn handle;`
-  )
-  const fn = runner(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined) as (req: {
-    method: string
-    path: string
-    query: string
-    body: string
-  }) => unknown
-  const raw = fn({
+  const env = evaluateSandboxedJs(code, {})
+  const fn = env.get('handle')
+  if (typeof fn !== 'function') {
+    throw new Error('Define function handle(request).')
+  }
+  const raw = (fn as (req: { method: string; path: string; query: string; body: string }) => unknown)({
     method: 'POST',
     path: '/api/quote',
     query: '',
@@ -328,34 +316,12 @@ function compileSpecTests(specCode: string): RegisteredTest[] {
     only: registerTest
   })
 
-  const runner = new Function(
-    'test',
-    'expect',
-    'window',
-    'document',
-    'globalThis',
-    'fetch',
-    'localStorage',
-    'sessionStorage',
-    'XMLHttpRequest',
-    'WebSocket',
-    `"use strict";\n${cleaned}`
-  )
-
-  runner(
-    testApi,
-    () => {
+  evaluateSandboxedJs(cleaned, {
+    test: testApi,
+    expect: () => {
       throw new Error('Call expect(...) inside a test(...) block.')
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined
-  )
+    }
+  })
 
   return tests
 }
@@ -809,32 +775,10 @@ async function runTestsOnFixtures(
     only: registerTest
   })
 
-  const runner = new Function(
-    'test',
-    'expect',
-    'window',
-    'document',
-    'globalThis',
-    'fetch',
-    'localStorage',
-    'sessionStorage',
-    'XMLHttpRequest',
-    'WebSocket',
-    `"use strict";\n${cleaned}`
-  )
-
-  runner(
-    testApi,
-    (val: unknown) => createExpect(val, false),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined
-  )
+  evaluateSandboxedJs(cleaned, {
+    test: testApi,
+    expect: (val: unknown) => createExpect(val, false)
+  })
 
   const outcomes: Array<{ title: string; ok: boolean; error?: string }> = []
   for (const t of registered) {

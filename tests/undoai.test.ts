@@ -18,6 +18,16 @@ import {
   buildDamageAndFixProfile,
   computeSideBySideDiff
 } from '../src/diffAndContext.ts'
+import { evaluateSandboxedJs } from '../src/safeJsEval.ts'
+import {
+  BUGGY_PRICING_CODE,
+  FIXED_PRICING_CODE
+} from '../src/scenarios.ts'
+import {
+  DEFAULT_CHECKS,
+  evaluateCustomPlaywrightSpec,
+  evaluateStoreGate
+} from '../src/sim.ts'
 
 describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
   it('blocks path traversal and null-byte escapes outside workspace root', () => {
@@ -288,6 +298,7 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     assert.equal(healthRes.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
     assert.match(healthRes.headers.get('content-security-policy') ?? '', /default-src 'self'/)
     assert.match(healthRes.headers.get('permissions-policy') ?? '', /camera=\(\)/)
+    assert.equal(healthRes.headers.get('strict-transport-security'), 'max-age=63072000; includeSubDomains')
     assert.equal(healthRes.headers.get('x-powered-by'), null)
 
     const healthJson = (await healthRes.json()) as Record<string, unknown>
@@ -343,6 +354,11 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     const r1Json = (await r1.json()) as { provider?: string; advisory?: string }
     assert.equal(r1Json.provider, 'rule-based')
     assert.ok(typeof r1Json.advisory === 'string' && r1Json.advisory.length > 0)
+    assert.doesNotMatch(r1Json.advisory, /FEATHERLESS_API_KEY|GEMINI_API_KEY/)
+    const statusRes = await fetch(`${baseUrl}/api/provider-status`)
+    assert.equal(statusRes.status, 200)
+    const statusJson = (await statusRes.json()) as { activeLabel?: string }
+    assert.doesNotMatch(statusJson.activeLabel ?? '', /FEATHERLESS_API_KEY|GEMINI_API_KEY|AI_PROVIDER/)
     assert.equal(r2.status, 200)
     assert.equal(r3.status, 429)
   })
@@ -536,6 +552,43 @@ describe('Real-World Prompt Scenarios & Prompt Root Cause Analysis', () => {
     assert.ok(profile.damagePoints.length >= 2)
     assert.ok(profile.fixedCode.includes('subtotal - discount'))
     assert.ok(profile.betterPrompt.includes('src/theme.css'))
+  })
+
+  it('evaluates ShadowOS Gate and custom Playwright specs without unsafe-eval / Function and enforces sandbox bounds', async () => {
+    const buggyGate = evaluateStoreGate(BUGGY_PRICING_CODE, DEFAULT_CHECKS)
+    assert.equal(buggyGate.error, undefined)
+    assert.equal(buggyGate.rows.length, 9)
+    assert.equal(buggyGate.passed, false)
+    assert.equal(buggyGate.passedCount, 6)
+    assert.equal(buggyGate.candSummary.total, 0)
+
+    const fixedGate = evaluateStoreGate(FIXED_PRICING_CODE, DEFAULT_CHECKS)
+    assert.equal(fixedGate.error, undefined)
+    assert.equal(fixedGate.rows.length, 9)
+    assert.equal(fixedGate.passed, true)
+    assert.equal(fixedGate.passedCount, 9)
+    assert.equal(fixedGate.candSummary.total, 750)
+    assert.equal(fixedGate.candSummary.color, '#087c69')
+
+    const customSpec = `
+      import { test, expect } from '@playwright/test';
+      test('discounted receipt shows ⦻750 after SAVE100', async ({ page }) => {
+        await page.goto('/');
+        await page.locator('#add').click();
+        await page.locator('#code').fill('SAVE100');
+        await page.locator('#apply').click();
+        await page.locator('#pay').click();
+        await expect(page.locator('#paid')).toHaveText('⦻750');
+      });
+    `
+    const regRun = await evaluateCustomPlaywrightSpec('fieldnotes', 'regression-zero', customSpec)
+    assert.equal(regRun.verdict, 'regression')
+
+    const fixRun = await evaluateCustomPlaywrightSpec('fieldnotes', 'fixed-checkout', customSpec)
+    assert.equal(fixRun.verdict, 'passed')
+
+    assert.throws(() => evaluateSandboxedJs('while (true) {}', {}, 200), /step limit/i)
+    assert.throws(() => evaluateSandboxedJs('const x = ({}).__proto__', {}), /restricted in sandbox/i)
   })
 })
 

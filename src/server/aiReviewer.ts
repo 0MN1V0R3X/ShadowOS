@@ -63,9 +63,9 @@ export function getAiProviderStatus(): ProviderStatus {
 
   let activeLabel = 'Rule-based advisory'
   if (mode === 'off') {
-    activeLabel = 'Rule-based only (AI_PROVIDER=off)'
+    activeLabel = 'Rule-based only (model calls disabled)'
   } else if (mode === 'featherless') {
-    activeLabel = featherlessConfigured ? 'Featherless (hosted)' : 'Rule-based fallback (FEATHERLESS_API_KEY unset)'
+    activeLabel = featherlessConfigured ? 'Featherless (hosted)' : 'Rule-based fallback (hosted provider unconfigured)'
   } else if (mode === 'ollama') {
     activeLabel = `Ollama local (${process.env.UNDOAI_MODEL || 'granite4.2:8b'})`
   } else {
@@ -232,7 +232,7 @@ export function inferPromptRootCause(input: ReviewInput, flags: string[]): Promp
       whyAiDidThis:
         'When asked to "add helpful debug logs" to diagnose failures, agents maximize context by logging full config/header objects unless redaction rules are stated.',
       promptGuardrail:
-        'Specify a log allowlist (e.g. "Log only requestId and HTTP status; never log process.env, API keys, tokens, or Authorization headers").'
+        'Specify a log allow list (e.g. "Log only requestId and HTTP status; never log process.env, API keys, tokens, or Authorization headers").'
     }
   }
 
@@ -529,7 +529,7 @@ export async function reviewChangeWithDualAdapter(
   const advisory =
     failureReasons.length > 0
       ? `Live LLM unavailable (${failureReasons.join('; ')}). Degraded cleanly to deterministic rule-based review.`
-      : 'No local Ollama or FEATHERLESS_API_KEY configured. Degraded cleanly to deterministic rule-based review.'
+      : 'No local Ollama or hosted provider configured. Degraded cleanly to deterministic rule-based review.'
 
   return runRuleBasedReview(input, advisory)
 }

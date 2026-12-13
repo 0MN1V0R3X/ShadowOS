@@ -44,7 +44,7 @@ body {
 }
 
 .cyan-text { color: var(--cyan); }
-.meta-sep { color: #475569; user-select: none; }
+.meta-sep { color: #8596AB; user-select: none; }
 
 /* 3-Zone Top Bar Contract */
 .topbar {
@@ -238,6 +238,27 @@ button:disabled { opacity: .44; cursor: default; }
   line-height: 1.15;
   margin: 0 0 10px;
   text-wrap: balance;
+}
+
+.view-title {
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin: 4px 0 6px;
+}
+
+.rail-panel h2,
+.timeline-grid h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+#view-shadow .box h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
 }
 
 .intro {
@@ -461,9 +482,9 @@ label { display: grid; gap: 6px; font-weight: 500; font-size: 13px; }
 .muted { color: var(--muted); }
 .small-note { font-size: 12px; }
 .warn-text { color: var(--warn); font-size: 13px; }
-.bad-text { color: var(--bad); font-size: 13px; }
+.bad-text { color: var(--bad-soft); font-size: 13px; }
 .msg { font-size: 13px; color: var(--mint); margin: 0; }
-.msg.err { color: var(--bad); }
+.msg.err { color: var(--bad-soft); }
 
 .detail-head {
   display: flex;
@@ -569,12 +590,12 @@ pre.hacker-has-error {
   display: inline-block;
   min-width: 28px;
   margin-right: 10px;
-  color: #3f6d57;
+  color: #78B094;
   user-select: none;
 }
 
 .code-line-comment {
-  color: var(--hacker-dim);
+  color: #78B598;
 }
 
 .code-line-add {
@@ -668,7 +689,7 @@ code {
 .checks-table th, .checks-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 .checks-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
 .gate-pass { color: var(--mint); font-weight: 600; }
-.gate-fail { color: var(--bad); font-weight: 600; }
+.gate-fail { color: var(--bad-soft); font-weight: 600; }
 
 .rail-shell {
   position: relative;
@@ -726,7 +747,7 @@ code {
   transform: translateY(-4px) scale(1.04);
   box-shadow: 0 6px 16px rgba(97, 224, 188, 0.16);
 }
-.rail button.risk-high { color: var(--bad); }
+.rail button.risk-high { color: var(--bad-soft); }
 .rail button.risk-warn { color: var(--warn); }
 .rail button.risk-undo { color: var(--violet); }
 
@@ -835,7 +856,7 @@ code {
   padding: 2px 8px;
   border-radius: 999px;
   background: #2f1b24;
-  color: var(--bad);
+  color: var(--bad-soft);
   border: 1px solid #633444;
   animation: pillPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1437,7 +1458,7 @@ dialog::backdrop { background: rgba(2, 5, 9, 0.78); }
 .blast-node-origin { color: var(--mint); }
 .blast-tier-origin.is-high .blast-node-origin { color: #ff6b7a; }
 .blast-node-direct { color: var(--cyan); }
-.blast-node-empty { font-size: 12px; color: #64748B; }
+.blast-node-empty { font-size: 12px; color: var(--muted); }
 
 .blast-arrow {
   display: flex;
@@ -1991,6 +2012,11 @@ dialog::backdrop { background: rgba(2, 5, 9, 0.78); }
   overflow-y: auto;
 }
 
+.vscode-diff-scroll:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+
 .vscode-diff-table {
   width: 100%;
   border-collapse: collapse;
@@ -2011,7 +2037,7 @@ dialog::backdrop { background: rgba(2, 5, 9, 0.78); }
   width: 38px;
   min-width: 38px;
   text-align: right;
-  color: #6E7681;
+  color: #8B949E;
   user-select: none;
   padding-right: 8px !important;
   background: #0D1117;
@@ -2044,7 +2070,7 @@ dialog::backdrop { background: rgba(2, 5, 9, 0.78); }
 .vdiff-ln.vdiff-cell-removed,
 .vdiff-sign.vdiff-cell-removed {
   background: rgba(248, 81, 73, 0.24);
-  color: #FF7B72;
+  color: #FF9A93;
 }
 
 .vdiff-cell-added {

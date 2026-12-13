@@ -30,9 +30,40 @@ function resolveModel(raw: unknown): string {
 function getAiClient(): GoogleGenAI {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim()
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured.')
+    throw new Error('Hosted Gemini integration is not configured on this server.')
   }
   return new GoogleGenAI({ apiKey })
+}
+
+function resolveCanonicalOrigin(req: Request): string {
+  const configured = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '')
+  if (configured) {
+    try {
+      const parsed = new URL(configured)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin
+      }
+    } catch {
+      // Ignore malformed PUBLIC_URL
+    }
+  }
+  const rawHost = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().split(',')[0].trim()
+  if (!/^(?:[a-zA-Z0-9-]+\.)*[a-zA-Z0-9-]+(?::\d{1,5})?$/.test(rawHost)) {
+    return ''
+  }
+  const rawProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase()
+  const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : IS_PROD ? 'https' : req.protocol || 'http'
+  return `${proto}://${rawHost}`
+}
+
+function injectSeoMetadata(html: string, req: Request): string {
+  const origin = resolveCanonicalOrigin(req)
+  if (!origin) return html
+  return html
+    .replace('<link rel="canonical" href="https://0mn1v0r3x.github.io/UndoAI/" />', `<link rel="canonical" href="${origin}/" />`)
+    .replace('<meta property="og:url" content="https://0mn1v0r3x.github.io/UndoAI/" />', `<meta property="og:url" content="${origin}/" />`)
+    .replace('<meta property="og:image" content="/undoai-logo.png" />', `<meta property="og:image" content="${origin}/undoai-logo.png" />`)
+    .replace('<meta name="twitter:image" content="/undoai-logo.png" />', `<meta name="twitter:image" content="${origin}/undoai-logo.png" />`)
 }
 
 async function generateStructuredJson<T>(
@@ -450,7 +481,7 @@ async function startServer(): Promise<void> {
     app.get(['/', '/workbench.html'], async (req: Request, res: Response, next) => {
       try {
         const raw = fs.readFileSync(path.resolve(__dirname, 'workbench.html'), 'utf-8')
-        const html = await vite.transformIndexHtml(req.originalUrl, raw)
+        const html = injectSeoMetadata(await vite.transformIndexHtml(req.originalUrl, raw), req)
         res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(html)
       } catch (err) {
         vite.ssrFixStacktrace(err as Error)
@@ -459,9 +490,10 @@ async function startServer(): Promise<void> {
     })
   } else {
     const distDir = path.resolve(__dirname, 'dist')
+    const cachedHtml = fs.readFileSync(path.join(distDir, 'workbench.html'), 'utf-8')
     app.use(express.static(distDir, { index: false }))
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'workbench.html'))
+    app.get('*', (req: Request, res: Response) => {
+      res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(injectSeoMetadata(cachedHtml, req))
     })
   }
 
