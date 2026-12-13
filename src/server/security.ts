@@ -6,7 +6,12 @@ import path from 'node:path'
  * null bytes, and absolute escape attempts.
  */
 export function resolveSafeWorkspacePath(baseDir: string, relativePath: string): string {
-  if (typeof relativePath !== 'string' || !relativePath.trim() || relativePath.includes('\0')) {
+  if (
+    typeof relativePath !== 'string' ||
+    !relativePath.trim() ||
+    relativePath.includes('\0') ||
+    /^[A-Za-z]:/.test(relativePath.trim())
+  ) {
     throw new Error('Invalid file path.')
   }
   const normalizedBase = path.resolve(baseDir)
@@ -76,11 +81,12 @@ export function corsAllowlistMiddleware(req: Request, res: Response, next: NextF
 
   const allowlist = (process.env.ALLOWED_ORIGIN || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 
+  const normalizedOrigin = origin.replace(/\/+$/, '')
   const isSameOrigin = Boolean(host) && originHost === host
-  const isExplicitlyAllowed = allowlist.includes(origin)
+  const isExplicitlyAllowed = allowlist.includes(normalizedOrigin)
 
   if (isSameOrigin || isExplicitlyAllowed) {
     if (isExplicitlyAllowed) {

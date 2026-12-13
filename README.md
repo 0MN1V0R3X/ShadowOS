@@ -20,7 +20,9 @@ When an agent modifies code—such as turning a checkout button teal (`#087c69`)
 
 ![Application comparison showing IntentGuard blocking the ⦻750 to ⦻0 checkout regression](app-regression.png)
 
-> **Quick Access**: [Download Native Windows Demo (`UndoAI-Native.zip`)](UndoAI-Native.zip) · [Watch V1 Recovery Walkthrough (`UndoAI-Walkthrough.mp4`)](UndoAI-Walkthrough.mp4) · [Browser Simulation (`UndoAI-Demo.html`)](UndoAI-Demo.html) · [Product Showcase (`index.html`)](index.html)
+> **Live Cloud & Submission Links**: **Live Demo**: `[LIVE_DEMO_URL]` · **Walkthrough Video**: `[WALKTHROUGH_VIDEO_URL]`
+>
+> **Local Downloads & Artifacts**: [Download Native Windows Demo (`UndoAI-Native.zip`)](UndoAI-Native.zip) · [Watch V1 Recovery Walkthrough (`UndoAI-Walkthrough.mp4`)](UndoAI-Walkthrough.mp4) · [Browser Simulation (`UndoAI-Demo.html`)](UndoAI-Demo.html) · [Product Showcase (`index.html`)](index.html)
 
 ---
 
@@ -217,7 +219,7 @@ This opens the **UndoAI 2.1 Hub** inside a dedicated Chrome/Edge `--app` window 
   With Ollama serving `granite4.2:8b`, run `npx undoai demo ai` (or `AI-Demo.cmd` / `node demo.cjs`) to inspect a scratch project regression, preview the clipped diff, and run **✦ AI review**.
 
 - **Checkout Judge Lab (`Judge-Demo.cmd` / `judge.cjs`)**:
-  Run `npx undoai demo judge`, double-click `Judge-Demo.cmd`, or run `node --env-file-if-exists=.env judge.cjs` (`http://127.0.0.1:4277`). Supports resetting isolated temporary workspaces, testing regressions/corrections, injecting bugs + CSS edits, and generating new acceptance checks.
+  Run `npx undoai demo judge`, double-click `Judge-Demo.cmd`, or run `node --env-file-if-exists=.env judge.cjs` (binds locally on loopback port `4277`). Supports resetting isolated temporary workspaces, testing regressions/corrections, injecting bugs + CSS edits, and generating new acceptance checks.
 
 - **Browser-Only Simulation (`UndoAI-Demo.html`)**:
   Open [`UndoAI-Demo.html`](UndoAI-Demo.html) directly in any browser (or via the **Offline Sim** tab) for a zero-backend simulation (no disk writes, no model calls).
@@ -252,14 +254,20 @@ node intent-generate-test.cjs  # Acceptance check generator & conflict protectio
 node demo.cjs --test           # Live local Ollama AI review & restore smoke test
 ```
 
-### 7. Web Workbench (`server.ts`, Blast Radius & Evals)
-The integrated Express + Vite/React web workbench (`workbench.html`, `server.ts`, `src/`, `evals/`) adds:
-- **Ephemeral Public Sandbox (`SANDBOX_MODE=true`)**: Real temporary workspace backed by `node:sqlite`, conflict-checked atomic restores, and public GitHub repository import (`src/server/githubImport.ts`).
+### 7. Web Workbench & Cloud Sandbox (`server.ts`, Blast Radius & Docker)
+The integrated Express + Vite/React web workbench (`workbench.html`, `server.ts`, `src/`, `evals/`) binds to `0.0.0.0` on `PORT` (`3000` default) and exposes:
+- **Ephemeral Public Sandbox (`SANDBOX_MODE=true`)**: Real disposable `node:sqlite` workspace seeded with the checkout scenario (`src/cart.ts` regression + `#14B8A6` teal CTA styling in `src/theme.css`), conflict-checked atomic restores, one-click reset, and static public GitHub repository import (`src/server/githubImport.ts`).
 - **Blast-Radius Intelligence (`src/server/blastRadius.ts`)**: Reads `graphify-out/graph.json` when available or scans JS/TS/CSS imports statically to trace direct and transitive dependents.
-- **Dual AI Reviewer & Security Hardening (`src/server/aiReviewer.ts`, `src/server/security.ts`)**: Local Ollama → optional Featherless/Gemini fallback with strict JSON validation, retry on malformed JSON, CSP/CORS/rate limiting, `/health`, and Docker support (`Dockerfile`).
+- **Dual AI Reviewer & ArgosX Security Hardening (`src/server/aiReviewer.ts`, `src/server/security.ts`)**: Local Ollama → optional Featherless/Gemini fallback with strict JSON validation, retry on malformed JSON, graceful deterministic rule-based fallback (`HTTP 200`, never 500 when keys are unset), strict CSP/CORS/rate limiting (`64KB` body cap), and `GET /health`.
 ```bash
-cp .env.example .env   # optional AI provider keys
-npm run web            # dev workbench on http://localhost:3000 (or: npm run build && npm run web:start)
+cp .env.example .env   # optional AI provider keys and ALLOWED_ORIGIN
+npm run web            # local dev workbench on port 3000
+npm run build && NODE_ENV=production SANDBOX_MODE=true npm run web:start
+```
+Docker deployment (`Dockerfile` + `.dockerignore` on `node:24-alpine`, runtime **Docker** on Render/Railway with `NODE_ENV=production` and `SANDBOX_MODE=true`):
+```bash
+docker build -t undoai-workbench .
+docker run -p 3000:3000 -e NODE_ENV=production -e SANDBOX_MODE=true undoai-workbench
 ```
 
 ---

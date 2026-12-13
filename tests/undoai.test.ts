@@ -28,6 +28,7 @@ describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
       assert.throws(() => resolveSafeWorkspacePath(base, '../etc/passwd'), /Path traversal|escapes/)
       assert.throws(() => resolveSafeWorkspacePath(base, 'src/../../secret.txt'), /Path traversal|escapes/)
       assert.throws(() => resolveSafeWorkspacePath(base, 'src/cart.ts\0.png'), /Invalid file path/)
+      assert.throws(() => resolveSafeWorkspacePath(base, 'C:Windows/System32'), /Invalid file path/)
     } finally {
       fs.rmSync(base, { recursive: true, force: true })
     }
@@ -268,7 +269,7 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
 
   it('serves /health, enforces strict security headers, CORS allowlist, 64KB limit, and rate limits', async () => {
     process.env.NODE_ENV = 'production'
-    process.env.ALLOWED_ORIGIN = 'https://allowed.example.com'
+    process.env.ALLOWED_ORIGIN = 'https://allowed.example.com/'
 
     const { app, sandbox } = createUndoAiApp({ aiRateLimitMax: 2, sandboxRateLimitMax: 10 })
     sandboxRef = sandbox
@@ -295,7 +296,15 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     assert.ok('aiProviderAvailable' in healthJson)
     assert.equal(healthJson.nodeVersion, process.version)
 
-    // 2. Disallowed cross-origin POST rejected with 403
+    // 2. Allowed origin (with trailing-slash normalization) succeeds; disallowed cross-origin POST rejected with 403
+    const goodCorsRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
+      method: 'POST',
+      headers: { Origin: 'https://allowed.example.com', 'Content-Type': 'application/json' },
+      body: '{}'
+    })
+    assert.equal(goodCorsRes.status, 200)
+    assert.equal(goodCorsRes.headers.get('access-control-allow-origin'), 'https://allowed.example.com')
+
     const badCorsRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
       method: 'POST',
       headers: { Origin: 'https://evil.example.org', 'Content-Type': 'application/json' },
@@ -331,6 +340,9 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
       body: reviewBody
     })
     assert.equal(r1.status, 200)
+    const r1Json = (await r1.json()) as { provider?: string; advisory?: string }
+    assert.equal(r1Json.provider, 'rule-based')
+    assert.ok(typeof r1Json.advisory === 'string' && r1Json.advisory.length > 0)
     assert.equal(r2.status, 200)
     assert.equal(r3.status, 429)
   })

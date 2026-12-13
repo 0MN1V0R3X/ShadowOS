@@ -12,16 +12,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMjE1IDEyOCAzNzQgNDcwIj48cGF0aCBmaWxsPSIjMTRCOEE2IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zMzYgMTcwSDQwMUM1MDQgMTcwIDU4MyAyMzUgNTgzIDMyOFY0MTJBMTgxIDE4MCAwIDAgMSAyMjEgNDEyVjMyOEE1NiA1NSAwIDAgMSAzMzMgMzI4VjQxN0E2OC41IDcxIDAgMCAwIDQ3MCA0MTdWMjk4QzQ3MCAyNTYgNDQwIDIyNiA0MDEgMjI2SDMzNlYyNTFRMzM2IDI2NSAzMjEgMjU5TDIzOCAyMDdRMjI4IDE5OCAyMzggMTkwTDMyMSAxMzdRMzM2IDEzMSAzMzYgMTQ1Wk0yNDguNSAzMjcuNWEyOC41IDI4LjUgMCAxIDAgNTcgMCAyOC41IDI4LjUgMCAxIDAtNTcgME00OTggMzI3LjVhMjguNSAyOC41IDAgMSAwIDU3IDAgMjguNSAyOC41IDAgMSAwLTU3IDAiLz48L3N2Zz4=">
+  <link rel="icon" type="image/svg+xml" href="/undoai-symbol.svg">
+  <link rel="icon" href="/favicon.ico">
+  <meta property="og:image" content="/undoai-logo.png">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <a href="#sandbox" class="brand" id="brandHomeLink">
-        <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="30" height="37" viewBox="215 128 374 470">
-          <path fill="#14B8A6" fill-rule="evenodd" d="M336 170H401C504 170 583 235 583 328V412A181 180 0 0 1 221 412V328A56 55 0 0 1 333 328V417A68.5 71 0 0 0 470 417V298C470 256 440 226 401 226H336V251Q336 265 321 259L238 207Q228 198 238 190L321 137Q336 131 336 145ZM248.5 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0M498 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0"/>
-        </svg>
-        <span>Undo<b>AI</b></span>
+        <img class="brand-logo" src="/undoai-logo.png" alt="UndoAI" width="102" height="34" decoding="async" fetchpriority="high">
       </a>
 
       <nav class="tabs" aria-label="Workspace views">
@@ -695,8 +694,9 @@
 cd UndoAI
 npm ci --ignore-scripts
 npm test
+npm run test:web
 npm run eval
-npm run dev</pre>
+npm run web</pre>
               <p class="muted small-note" style="margin-top:10px">Docker production image targets <code>node:24-alpine</code> with <code>SANDBOX_MODE=true</code> on port <code>3000</code>.</p>
             </div>
           </div>
@@ -803,9 +803,10 @@ npm run dev</pre>
             <pre>git clone https://github.com/0MN1V0R3X/UndoAI.git
 cd UndoAI
 npm ci --ignore-scripts
-npm test          # runs 7+ recovery, blast-radius, AI retry &amp; security tests
+npm test          # runs recovery, proposal &amp; QuickJS ShadowOS tests
+npm run test:web  # runs workbench sandbox, blast-radius, AI retry &amp; security tests
 npm run eval      # runs 8-case coding-agent regression benchmark
-npm run dev       # launches local workbench on http://localhost:3000</pre>
+npm run web       # launches local workbench dev server on port 3000</pre>
           </li>
         </ol>
       </div>
