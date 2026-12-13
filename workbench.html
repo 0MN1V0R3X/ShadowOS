@@ -8,13 +8,18 @@
   <meta property="og:title" content="UndoAI — Safe Recovery &amp; Verification for AI Coding Agents" />
   <meta property="og:description" content="Inspect real node:sqlite snapshots, trace downstream blast radius, review risky agent edits, and selectively restore broken files without losing good work." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://0mn1v0r3x.github.io/UndoAI/" />
+  <meta property="og:image" content="/undoai-logo.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:alt" content="UndoAI — Time-travel debugging and safety workbench for AI coding agents" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="/undoai-logo.png" />
+  <link rel="canonical" href="https://0mn1v0r3x.github.io/UndoAI/" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="/undoai-symbol.svg">
   <link rel="icon" href="/favicon.ico">
-  <meta property="og:image" content="/undoai-logo.png">
 </head>
 <body>
   <header class="topbar">
@@ -63,12 +68,12 @@
               <h2 style="margin:0;font-size:17px">Import a public GitHub repository or test your own file diff</h2>
             </div>
             <div class="segmented" role="tablist" aria-label="Evaluation input mode">
-              <button type="button" class="seg-btn active" id="evalModeGithubBtn" data-eval-mode="github">Import GitHub Repo</button>
-              <button type="button" class="seg-btn" id="evalModeDiffBtn" data-eval-mode="diff">Paste Custom Diff</button>
+              <button type="button" class="seg-btn active" id="evalModeGithubBtn" data-eval-mode="github" role="tab" aria-selected="true" aria-controls="evalPaneGithub" tabindex="0">Import GitHub Repo</button>
+              <button type="button" class="seg-btn" id="evalModeDiffBtn" data-eval-mode="diff" role="tab" aria-selected="false" aria-controls="evalPaneDiff" tabindex="-1">Paste Custom Diff</button>
             </div>
           </div>
 
-          <div id="evalPaneGithub">
+          <div id="evalPaneGithub" role="tabpanel" aria-labelledby="evalModeGithubBtn">
             <div class="row" style="align-items:stretch">
               <input id="githubRepoInput" style="flex:1;min-width:260px" placeholder="https://github.com/owner/repo (or owner/repo)" aria-label="Public GitHub repository URL">
               <button class="primary" id="importGithubBtn" type="button">Load Repo into Sandbox</button>
@@ -83,7 +88,7 @@
             <p id="githubImportMsg" class="msg" style="margin-top:8px"></p>
           </div>
 
-          <div id="evalPaneDiff" hidden>
+          <div id="evalPaneDiff" role="tabpanel" aria-labelledby="evalModeDiffBtn" hidden>
             <div class="grid-2" style="margin-bottom:10px">
               <label>File path inside workspace
                 <input id="customFilePathInput" value="src/cart.ts" placeholder="e.g. src/auth.ts or src/cart.ts">
@@ -160,7 +165,7 @@
         <div class="box rail-panel">
           <div class="row between" style="margin-bottom:10px">
             <div class="section-heading-inline">
-              <h3>Snapshot Session Rail</h3>
+              <h2>Snapshot Session Rail</h2>
               <span class="meta-sep">·</span>
               <span class="muted small-note">Scrub timeline history or jump directly to any edit</span>
             </div>
@@ -174,9 +179,9 @@
         </div>
 
         <div class="timeline-grid">
-          <aside class="box" style="margin-top:0">
+          <section class="box" aria-label="Snapshot event queue" style="margin-top:0">
             <div class="row between" style="margin-bottom:10px">
-              <h3>Event Queue</h3>
+              <h2>Event Queue</h2>
               <select id="eventFilter" aria-label="Filter snapshots">
                 <option value="all">All events</option>
                 <option value="proposal">Proposals</option>
@@ -184,7 +189,7 @@
               </select>
             </div>
             <div id="eventList" class="event-list"></div>
-          </aside>
+          </section>
 
           <article id="timelineDetailCard" class="box timeline-detail" style="margin-top:0">
             <div class="detail-head">
@@ -227,7 +232,7 @@
                     <span>Modified (After)</span>
                   </div>
                 </div>
-                <div class="vscode-diff-scroll">
+                <div class="vscode-diff-scroll" tabindex="0" role="region" aria-label="Scrollable split diff comparison">
                   <table class="vscode-diff-table" aria-label="Split diff comparison">
                     <tbody id="vscodeDiffBody"></tbody>
                   </table>
@@ -573,7 +578,7 @@
         <div class="panel-head row between">
           <div>
             <p class="eyebrow">ShadowOS Application Gate · Browser Runtime</p>
-            <h2>Fieldnotes Store · Before vs. Candidate Comparison</h2>
+            <h1 class="view-title">Fieldnotes Store · Before vs. Candidate Comparison</h1>
             <p class="muted" style="margin:4px 0 0">Edit the candidate <code>pricing.js</code> handler or switch presets, then run the 9-point checkout gate in real time.</p>
           </div>
           <div class="row">
@@ -589,14 +594,14 @@
         <div class="split-2">
           <div class="box" style="margin-top:0">
             <div class="row between">
-              <h3>Candidate <code>store/pricing.js</code></h3>
+              <h2>Candidate <code>store/pricing.js</code></h2>
               <span class="mono small-note" id="shadowVerdictTag">READY</span>
             </div>
             <textarea id="pricingEditor" class="code-editor" spellcheck="false" aria-label="Candidate pricing.js code"></textarea>
             <p class="muted small-note">Currency symbol: <code>⦻</code>. Keep <code>handle(request)</code> pure and synchronous.</p>
 
             <div class="sub-section">
-              <h3>Add Acceptance Check (<code>.undoai-intent.json</code>)</h3>
+              <h2>Add Acceptance Check (<code>.undoai-intent.json</code>)</h2>
               <p class="muted small-note">Supports exact rule syntax (<code>After step 8, keep #paid text at ⦻750</code>) offline or plain English with Gemini.</p>
               <div class="row">
                 <input id="intentRuleInput" style="flex:1;min-width:220px" value="After step 3, keep #code value at SAVE100" aria-label="Acceptance instruction">
@@ -608,7 +613,7 @@
 
           <div class="box" style="margin-top:0">
             <div class="row between">
-              <h3>Live Storefront Previews (Step 6 Checkout)</h3>
+              <h2>Live Storefront Previews (Step 6 Checkout)</h2>
               <span class="mono small-note" id="shadowScoreText">0 / 9</span>
             </div>
             <div class="store-compare">
@@ -649,7 +654,7 @@
           <div class="row between" style="margin-bottom:14px">
             <div>
               <p class="eyebrow">Phase 4 · Verified Coding-Agent Regression Suite</p>
-              <h2 style="margin:4px 0 0">Regression Eval Scorecard (<code>evals/latest-report.json</code>)</h2>
+              <h1 class="view-title" style="margin:4px 0 0">Regression Eval Scorecard (<code>evals/latest-report.json</code>)</h1>
             </div>
             <span id="evalGeneratedMeta" class="muted mono small-note">Loading…</span>
           </div>
@@ -683,9 +688,9 @@
               <h3>Runs Live Here (Hosted Sandbox)</h3>
               <ul class="title-list">
                 <li><strong>Real <code>node:sqlite</code> recovery engine:</strong> Parameterized snapshot storage, workspace path confinement, conflict checks, stale-proposal guards, and atomic temp-file restores.</li>
-                <li><strong>Dual AI reviewer adapter:</strong> Local Ollama default, optional Featherless hosted fallback (<code>FEATHERLESS_API_KEY</code>), shared strict JSON validation + retry, and deterministic rule-based fallback.</li>
+                <li><strong>Dual AI reviewer adapter:</strong> Local Ollama default, optional hosted API fallback, shared strict JSON validation + retry, and deterministic rule-based fallback.</li>
                 <li><strong>Blast-radius analysis:</strong> Reads <code>graphify-out/graph.json</code> when present or falls back cleanly to static JS/TS/CSS import scanning.</li>
-                <li><strong>Security hardening:</strong> Strict CSP &amp; security headers, same-origin CORS allowlist, per-IP rate limiting, 64KB body cap, and <code>/health</code>.</li>
+                <li><strong>Security hardening:</strong> Strict CSP &amp; security headers, same-origin CORS allow list, per-IP rate limiting, 64KB body cap, and <code>/health</code>.</li>
               </ul>
             </div>
             <div class="sub-box">
@@ -775,7 +780,7 @@ npm run web</pre>
             <p class="muted">Before clicking Restore or Approve, check two safeguards built into every snapshot:</p>
             <ul class="title-list">
               <li><strong>Blast Radius Analysis:</strong> Shows a 3-tier flow from <em>Edited file</em> → <em>Direct dependents</em> → <em>Transitive dependents</em>. Uses <code>graphify-out/graph.json</code> if present in the repo, or falls back transparently to static import scanning (<code>static-fallback</code>).</li>
-              <li><strong>Dual AI Review:</strong> Clicking <strong>Run AI Review</strong> tries local Ollama (<code>granite4.2:8b</code>), falls back to Featherless if <code>FEATHERLESS_API_KEY</code> is configured, and degrades cleanly to deterministic regression rules with strict JSON validation and one-retry recovery.</li>
+              <li><strong>Dual AI Review:</strong> Clicking <strong>Run AI Review</strong> tries local Ollama (<code>granite4.2:8b</code>), falls back to a hosted OpenAI-compatible provider if configured on the server, and degrades cleanly to deterministic regression rules with strict JSON validation and one-retry recovery.</li>
               <li><strong>Conflict Protection:</strong> Toggle <em>Simulate external disk conflict</em> and click <strong>Restore file</strong> to verify UndoAI blocks unsafe overwrites with HTTP <code>409 Conflict</code>.</li>
             </ul>
           </li>

@@ -52,6 +52,11 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
 
+  const forwardedProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase()
+  if (isProd || req.secure || forwardedProto === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains')
+  }
+
   if (req.path.startsWith('/api/')) {
     res.setHeader('Cache-Control', 'no-store')
   }

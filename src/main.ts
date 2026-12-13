@@ -1048,6 +1048,9 @@ function renderTimeline(transitionDirection: -1 | 0 | 1 = 0): void {
       ...timelineEntries.map((e, i) => {
         const btn = document.createElement('button')
         btn.type = 'button'
+        btn.id = `rail-tab-${e.id}`
+        btn.setAttribute('role', 'tab')
+        btn.setAttribute('aria-label', `Snapshot #${i + 1}: ${e.file} (${e.kind})`)
         btn.dataset.entryId = String(e.id)
         const flags = computeRiskFlags(e)
         btn.className = [
@@ -1067,6 +1070,7 @@ function renderTimeline(transitionDirection: -1 | 0 | 1 = 0): void {
     const isActive = Number(btn.dataset.entryId) === selectedEntryId
     btn.classList.toggle('active', isActive)
     btn.setAttribute('aria-selected', String(isActive))
+    btn.tabIndex = isActive ? 0 : -1
     if (isActive) {
       btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
     }
@@ -1501,7 +1505,7 @@ async function loadProviderStatus(): Promise<void> {
     if (geminiBtn) {
       geminiBtn.title = status.geminiConfigured
         ? 'Run server-side Gemini structured review'
-        : 'Requires GEMINI_API_KEY on server (use Run AI Review for Ollama / Featherless / Rule-based fallback)'
+        : 'Server Gemini key not configured (use Run AI Review for local, hosted, or rule-based review)'
     }
   } catch {
     $('statAiProvider').textContent = 'Rule-based fallback'
@@ -1738,6 +1742,22 @@ function wireEvents(): void {
     }
   }
   $('timelineRail').addEventListener('scroll', updateRailIndicator, { passive: true })
+  $('timelineRail').addEventListener('keydown', (ev: KeyboardEvent) => {
+    const tabs = Array.from($('timelineRail').querySelectorAll<HTMLButtonElement>('button[role="tab"]'))
+    if (tabs.length === 0) return
+    const currentIdx = tabs.findIndex((b) => b === document.activeElement || b.tabIndex === 0)
+    let nextIdx = -1
+    if (ev.key === 'ArrowRight') nextIdx = (currentIdx + 1) % tabs.length
+    else if (ev.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + tabs.length) % tabs.length
+    else if (ev.key === 'Home') nextIdx = 0
+    else if (ev.key === 'End') nextIdx = tabs.length - 1
+    if (nextIdx >= 0) {
+      ev.preventDefault()
+      const nextBtn = tabs[nextIdx]
+      nextBtn.focus()
+      selectTimelineEntry(Number(nextBtn.dataset.entryId))
+    }
+  })
   window.addEventListener('resize', updateRailIndicator)
   $('eventFilter').onchange = () => renderTimeline(0)
   $('exportTimelineBtn').onclick = exportTimelineJson
@@ -1986,8 +2006,14 @@ function wireEvents(): void {
   const setEvaluatorMode = (mode: 'github' | 'diff') => {
     $('evalPaneGithub').hidden = mode !== 'github'
     $('evalPaneDiff').hidden = mode !== 'diff'
-    $('evalModeGithubBtn').classList.toggle('active', mode === 'github')
-    $('evalModeDiffBtn').classList.toggle('active', mode === 'diff')
+    const ghBtn = $('evalModeGithubBtn')
+    const diffBtn = $('evalModeDiffBtn')
+    ghBtn.classList.toggle('active', mode === 'github')
+    diffBtn.classList.toggle('active', mode === 'diff')
+    ghBtn.setAttribute('aria-selected', String(mode === 'github'))
+    diffBtn.setAttribute('aria-selected', String(mode === 'diff'))
+    ghBtn.tabIndex = mode === 'github' ? 0 : -1
+    diffBtn.tabIndex = mode === 'diff' ? 0 : -1
   }
 
   const openEvaluator = (mode: 'github' | 'diff') => {
@@ -2008,6 +2034,18 @@ function wireEvents(): void {
   $('openGuideQuickBtn').onclick = () => showTab('guide')
   $('evalModeGithubBtn').onclick = () => setEvaluatorMode('github')
   $('evalModeDiffBtn').onclick = () => setEvaluatorMode('diff')
+  ;[
+    [$('evalModeGithubBtn'), $('evalModeDiffBtn'), 'diff'],
+    [$('evalModeDiffBtn'), $('evalModeGithubBtn'), 'github']
+  ].forEach(([btn, otherBtn, otherMode]) => {
+    ;(btn as HTMLElement).addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+        ev.preventDefault()
+        setEvaluatorMode(otherMode as 'github' | 'diff')
+        ;(otherBtn as HTMLElement).focus()
+      }
+    })
+  })
 
   $('sampleRepoBtn').onclick = () => {
     $<HTMLInputElement>('githubRepoInput').value = 'https://github.com/0MN1V0R3X/UndoAI'

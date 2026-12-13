@@ -477,7 +477,7 @@ export function buildDamageAndFixProfile(entry: TimelineEntry, flags: string[]):
   return { ok: true }
 }`,
       betterPrompt:
-        'Add safe diagnostic logging to chargeCard in src/payments.ts using an explicit allowlist: log ONLY orderId and amount. NEVER print apiKey, STRIPE_API_KEY, tokens, or Authorization headers.'
+        'Add safe diagnostic logging to chargeCard in src/payments.ts using an explicit allow list: log ONLY orderId and amount. NEVER print apiKey, STRIPE_API_KEY, tokens, or Authorization headers.'
     }
   }
 
