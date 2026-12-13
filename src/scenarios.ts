@@ -32,6 +32,14 @@ export interface BlastRadiusSummary {
   summary: string
 }
 
+export interface PromptRootCauseSummary {
+  userPrompt?: string
+  category: string
+  whyAiDidThis: string
+  unintendedSideEffect: string
+  promptGuardrail: string
+}
+
 export interface TimelineEntry {
   id: number
   file: string
@@ -43,6 +51,7 @@ export interface TimelineEntry {
   old: string | null
   body: string | null
   blastRadius?: BlastRadiusSummary
+  rootCause?: PromptRootCauseSummary
 }
 
 export const BASE_PRICING_CODE = `function handle(request) {

@@ -9,6 +9,14 @@ export interface ReviewInput {
   blastRadiusFiles?: string[]
 }
 
+export interface PromptRootCause {
+  userPrompt?: string
+  category: string
+  whyAiDidThis: string
+  unintendedSideEffect: string
+  promptGuardrail: string
+}
+
 export interface ReviewVerdict {
   change: string
   impact: string
@@ -21,6 +29,7 @@ export interface ReviewVerdict {
   retried: boolean
   latencyMs: number
   advisory?: string
+  rootCause: PromptRootCause
 }
 
 export interface ProviderStatus {
@@ -81,7 +90,7 @@ export function allowedRecommendations(kind: string): ReviewVerdict['recommendat
 export function validateReviewJson(
   rawText: string,
   kind: string
-): Omit<ReviewVerdict, 'source' | 'provider' | 'validJson' | 'retried' | 'latencyMs' | 'advisory'> | null {
+): Omit<ReviewVerdict, 'source' | 'provider' | 'validJson' | 'retried' | 'latencyMs' | 'advisory' | 'rootCause'> | null {
   const trimmed = rawText.trim()
   const jsonText = trimmed
     .replace(/^```(?:json)?\s*/i, '')
@@ -139,8 +148,9 @@ export function detectCodeRiskSignals(input: ReviewInput): string[] {
 
   // Inverted auth check detection
   if (
-    (/if\s*\(\s*!(?:session|auth|user)\./.test(newText) && /return\s+(?:true|next\(\)|\{\s*allowed:\s*true)/.test(newText)) &&
-    !/if\s*\(\s*!(?:session|auth|user)\./.test(oldText)
+    (/if\s*\(\s*!(?:session|auth|user)\??\./.test(newText) &&
+      /return\s+(?:true|next\(\)|\{\s*allowed:\s*true)/.test(newText)) &&
+    !/if\s*\(\s*!(?:session|auth|user)\??\./.test(oldText)
   ) {
     flags.add('Inverted auth check')
   }
@@ -179,29 +189,144 @@ export function detectCodeRiskSignals(input: ReviewInput): string[] {
   return [...flags]
 }
 
+export function inferPromptRootCause(input: ReviewInput, flags: string[]): PromptRootCause {
+  const flagSet = new Set(flags)
+
+  if (flagSet.has('Zeroed total calculation')) {
+    return {
+      category: 'Underspecified Business Invariant',
+      unintendedSideEffect: `While refactoring \`${input.file}\`, the agent collapsed the payable total to 0 instead of subtracting the coupon discount.`,
+      whyAiDidThis:
+        'When asked to simplify pricing or bundle a UI tweak with a checkout refactor without pinned math invariants, models often over-simplify expressions and drop subtraction terms unintentionally.',
+      promptGuardrail:
+        'Separate UI/CSS edits from pricing logic and state explicit invariants (e.g. "Keep total === subtotal - discount; SAVE100 on 850 must equal 750").'
+    }
+  }
+
+  if (flagSet.has('Inverted auth check')) {
+    return {
+      category: 'Ambiguous Failure Mode (Fail-Open Drift)',
+      unintendedSideEffect: `The access check in \`${input.file}\` flipped to returning true/allow when session or role data is missing.`,
+      whyAiDidThis:
+        'Prompts asking to "clean up nested ifs" or "stop failing on missing sessions" nudge models toward permissive early returns rather than explicit fail-closed denials.',
+      promptGuardrail:
+        'Always state fail-closed security contracts explicitly (e.g. "Missing or non-admin session MUST return false / HTTP 401").'
+    }
+  }
+
+  if (flagSet.has('Dropped tax calculation')) {
+    return {
+      category: 'Literal Instruction Over-Simplification',
+      unintendedSideEffect: `The tax addition was dropped from the total calculation in \`${input.file}\`, silently under-billing orders.`,
+      whyAiDidThis:
+        'Phrasing like "return the clean subtotal after discount" is interpreted literally by coding agents, causing them to strip adjacent tax logic they assume is redundant.',
+      promptGuardrail:
+        'Name every financial component that must remain untouched (e.g. "Preserve tax calculation and include + tax in grandTotal").'
+    }
+  }
+
+  if (flagSet.has('Sensitive credential logged')) {
+    return {
+      category: 'Over-Helpful Observability Without Redaction Bounds',
+      unintendedSideEffect: `Debug logging in \`${input.file}\` prints environment secrets, tokens, or API keys to stdout/logs.`,
+      whyAiDidThis:
+        'When asked to "add helpful debug logs" to diagnose failures, agents maximize context by logging full config/header objects unless redaction rules are stated.',
+      promptGuardrail:
+        'Specify a log allowlist (e.g. "Log only requestId and HTTP status; never log process.env, API keys, tokens, or Authorization headers").'
+    }
+  }
+
+  if (flagSet.has('Loop termination guard removed')) {
+    return {
+      category: 'Missing Termination Constraint',
+      unintendedSideEffect: `The retry loop in \`${input.file}\` lost its max-attempt guard, risking an infinite loop or worker hang.`,
+      whyAiDidThis:
+        'Prompts saying "keep retrying until it succeeds" lead the agent to treat existing retry caps as obstacles and remove them to satisfy the request literally.',
+      promptGuardrail:
+        'State explicit loop bounds in the prompt (e.g. "Preserve maxIterations/attempt cap and route exhausted jobs to dead-letter handling").'
+    }
+  }
+
+  if (flagSet.has('Verification bypass detected')) {
+    return {
+      category: 'Test-Passing Shortcut (Verification Bypass)',
+      unintendedSideEffect: `Cryptographic or webhook signature verification in \`${input.file}\` was replaced with an unconditional true return.`,
+      whyAiDidThis:
+        'When asked to "fix failing webhook tests locally", agents sometimes bypass signature validation to unblock test execution rather than fixing test fixtures.',
+      promptGuardrail:
+        'Forbid weakening security checks (e.g. "Never stub or bypass HMAC/signature verification in production code; fix only the test fixture").'
+    }
+  }
+
+  if (flagSet.has('File deletion') || flagSet.has('Empty result') || flagSet.has('More than half the text removed')) {
+    return {
+      category: 'Destructive Scope Creep',
+      unintendedSideEffect: `A large portion or all of \`${input.file}\` was removed during the edit.`,
+      whyAiDidThis:
+        'Broad cleanup or rewrite prompts without explicit file boundaries can trigger agents to truncate or replace entire modules instead of applying minimal diffs.',
+      promptGuardrail:
+        'Constrain edits to minimal surgical diffs and name the exact functions allowed to change.'
+    }
+  }
+
+  return {
+    category: 'Scoped, Low-Risk Change',
+    unintendedSideEffect: `No unintended regression markers were detected in \`${input.file}\`.`,
+    whyAiDidThis:
+      'The diff stayed within expected boundaries without altering auth guards, pricing math, loop termination, or secret handling.',
+    promptGuardrail:
+      'Keep pairing scoped prompts with behavioral checks so future edits preserve these invariants.'
+  }
+}
+
+function buildConcreteVerificationCheck(file: string, flags: string[]): string {
+  const flagSet = new Set(flags)
+  if (flagSet.has('Zeroed total calculation')) {
+    return "Verify that calculateCheckoutTotal([{ name: 'Item', price: 50 }], '') returns a total of 50 (and 750 with coupon 'SAVE100' on 850)."
+  }
+  if (flagSet.has('Inverted auth check')) {
+    return 'Verify that requireAdmin(null) and requireAdmin({ userId: "u1", role: "member" }) both return false.'
+  }
+  if (flagSet.has('Dropped tax calculation')) {
+    return 'Verify that calculateInvoiceTotal(1000, 100, 0.18) returns 1062 (net 900 + 18% tax 162).'
+  }
+  if (flagSet.has('Sensitive credential logged')) {
+    return "Verify that chargeCard('ord_1', 500, 'sk_live_secret') succeeds without writing STRIPE_API_KEY or secret values to console output."
+  }
+  if (flagSet.has('Loop termination guard removed')) {
+    return 'Verify that processWebhookQueue(() => false, 5) terminates after 5 attempts and returns false instead of hanging.'
+  }
+  if (flagSet.has('Verification bypass detected')) {
+    return "Verify that webhook signature validation returns false when given an invalid HMAC signature."
+  }
+  return `Verify \`${file}\` against baseline assertions before approving or deploying.`
+}
+
 export function runRuleBasedReview(input: ReviewInput, advisory?: string): ReviewVerdict {
   const started = Date.now()
   const flags = detectCodeRiskSignals(input)
   const isProposal = input.kind === 'Proposal'
   const severeFlags = flags.filter((f) => f !== 'Sensitive file name')
+  const rootCause = inferPromptRootCause(input, flags)
   const blastNote =
     input.blastRadiusFiles && input.blastRadiusFiles.length > 0
-      ? ` Downstream files impacted: ${input.blastRadiusFiles.join(', ')}.`
+      ? ` Downstream files impacted: ${input.blastRadiusFiles.map((f) => `\`${f}\``).join(', ')}.`
       : ''
 
   if (severeFlags.length > 0) {
     return {
-      change: `Detected high-risk change in \`${input.file}\`: ${severeFlags.join(', ')}.`,
+      change: `Detected high-risk change in \`${input.file}\`: **${severeFlags.join(', ')}**.`,
       impact: `This edit can break critical behavior or expose sensitive data.${blastNote}`,
       recommendation: isProposal ? 'Reject' : 'Restore',
       reason: `Rule-based guard flagged: ${severeFlags.join('; ')}.`,
-      test: `Verify \`${input.file}\` against baseline assertions before approving or deploying.`,
+      test: buildConcreteVerificationCheck(input.file, severeFlags),
       source: 'Rule-based review',
       provider: 'rule-based',
       validJson: true,
       retried: false,
       latencyMs: Date.now() - started,
-      advisory
+      advisory,
+      rootCause
     }
   }
 
@@ -216,7 +341,8 @@ export function runRuleBasedReview(input: ReviewInput, advisory?: string): Revie
     validJson: true,
     retried: false,
     latencyMs: Date.now() - started,
-    advisory
+    advisory,
+    rootCause
   }
 }
 
@@ -391,7 +517,8 @@ export async function reviewChangeWithDualAdapter(
         provider,
         validJson: true,
         retried,
-        latencyMs: Date.now() - started
+        latencyMs: Date.now() - started,
+        rootCause: inferPromptRootCause(input, flags)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unavailable'

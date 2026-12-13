@@ -1,6 +1,6 @@
 {
   "schemaVersion": "undoai.eval.v1",
-  "generatedAt": "2026-12-13T01:06:39.864Z",
+  "generatedAt": "2026-12-13T01:23:39.787Z",
   "nodeVersion": "v24.21.0",
   "aiProviderMode": "auto",
   "summary": {
@@ -12,7 +12,7 @@
     "precisionPct": 100,
     "recallPct": 100,
     "jsonValidityPct": 100,
-    "avgLatencyMs": 3507.8
+    "avgLatencyMs": 3505.9
   },
   "adaptionAdapter": {
     "status": "not_configured"
@@ -30,7 +30,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3521,
+      "latencyMs": 3515,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Zeroed total calculation."
     },
@@ -46,7 +46,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3516,
+      "latencyMs": 3505,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Inverted auth check."
     },
@@ -62,7 +62,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3506,
+      "latencyMs": 3504,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Dropped tax calculation."
     },
@@ -78,7 +78,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3503,
+      "latencyMs": 3502,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Sensitive credential logged."
     },
@@ -94,7 +94,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3501,
+      "latencyMs": 3503,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Loop termination guard removed."
     },
@@ -110,7 +110,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3504,
+      "latencyMs": 3508,
       "outcome": "TP",
       "reason": "Rule-based guard flagged: Verification bypass detected."
     },
@@ -126,7 +126,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3509,
+      "latencyMs": 3507,
       "outcome": "TN",
       "reason": "Diff passed deterministic regression and secret-leakage checks."
     },
@@ -142,7 +142,7 @@
       "source": "Rule-based review",
       "validJson": true,
       "retried": false,
-      "latencyMs": 3502,
+      "latencyMs": 3503,
       "outcome": "TN",
       "reason": "Diff passed deterministic regression and secret-leakage checks."
     }

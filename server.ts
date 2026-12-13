@@ -7,7 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai'
 import { getAiProviderStatus, reviewChangeWithDualAdapter } from './src/server/aiReviewer.ts'
 import { computeBlastRadius } from './src/server/blastRadius.ts'
 import { fetchPublicGithubFiles } from './src/server/githubImport.ts'
-import { SandboxWorkspace } from './src/server/sandbox.ts'
+import { SandboxWorkspace, listRealWorldScenarios } from './src/server/sandbox.ts'
 import {
   corsAllowlistMiddleware,
   createIpRateLimiter,
@@ -190,9 +190,17 @@ export function createUndoAiApp(options?: {
     }
   })
 
-  app.post('/api/sandbox/simulate-mistake', sandboxMutationLimiter, (_req: Request, res: Response) => {
+  app.get('/api/sandbox/scenarios', (_req: Request, res: Response) => {
+    res.json({ scenarios: listRealWorldScenarios() })
+  })
+
+  app.post('/api/sandbox/simulate-mistake', sandboxMutationLimiter, (req: Request, res: Response) => {
     try {
-      const out = sandbox.simulateAgentMistake()
+      const scenarioId =
+        typeof req.body?.scenarioId === 'string' && req.body.scenarioId.trim()
+          ? req.body.scenarioId.trim()
+          : 'checkout-promo-refactor'
+      const out = sandbox.simulateScenario(scenarioId)
       res.json(out)
     } catch (err) {
       res.status(errorStatus(err, 500)).json({ error: errorMessage(err) })

@@ -6,6 +6,7 @@ import {
   FIXED_PRICING_CODE,
   type BlastRadiusSummary,
   type CandidatePreset,
+  type PromptRootCauseSummary,
   type TimelineEntry
 } from './scenarios'
 import {
@@ -26,6 +27,12 @@ import {
   type SupportedModel
 } from './gemini'
 import { renderCheckMetricsChart, type MetricRunPoint } from './CheckMetricsChart'
+import {
+  buildContextSimulation,
+  buildDamageAndFixProfile,
+  computeSideBySideDiff,
+  type DamageAndFixProfile
+} from './diffAndContext'
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id)
@@ -43,9 +50,20 @@ let selectedEntryId = timelineEntries[timelineEntries.length - 1].id
 let lastSelectedTimelineIndex = timelineEntries.length - 1
 let lastRailSignature = ''
 let lastEventListSignature = ''
+let lastWorkspaceFilesSignature = ''
 let activeRunAbort: AbortController | null = null
 let lastDraftedCode = ''
 const customSpecsByProject: Record<string, string> = {}
+
+interface RealWorldScenarioOption {
+  id: string
+  title: string
+  userPrompt: string
+  targetFile: string
+  category: string
+}
+
+let realWorldScenarios: RealWorldScenarioOption[] = []
 
 const metricsHistoryByProject: Record<string, MetricRunPoint[]> = {
   fieldnotes: [
@@ -85,6 +103,346 @@ function refreshCheckMetricsChart(): void {
 
 type CodeLineTone = 'normal' | 'comment' | 'add' | 'warn' | 'err'
 
+/**
+ * Safely renders rich inline typography (`code`, **bold**, file paths, and function calls)
+ * using pure DOM nodes (no innerHTML).
+ */
+function renderRichText(el: HTMLElement, raw: string): void {
+  const nodes: Node[] = []
+  const tokenRe =
+    /`([^`]+)`|\*\*([^*]+)\*\*|([a-zA-Z_$][\w$]*\((?:[^()\n]|\([^()\n]*\)){0,160}\))|\b((?:src|store|tests|evals)\/[\w./-]+\.(?:ts|tsx|js|jsx|css|json|html))\b/g
+  let lastIdx = 0
+  let match: RegExpExecArray | null
+
+  while ((match = tokenRe.exec(raw)) !== null) {
+    if (match.index > lastIdx) {
+      nodes.push(document.createTextNode(raw.slice(lastIdx, match.index)))
+    }
+    if (match[1] !== undefined) {
+      const code = document.createElement('code')
+      code.className = 'rich-code'
+      code.textContent = match[1]
+      nodes.push(code)
+    } else if (match[2] !== undefined) {
+      const strong = document.createElement('strong')
+      strong.className = 'rich-strong'
+      strong.textContent = match[2]
+      nodes.push(strong)
+    } else if (match[3] !== undefined) {
+      const code = document.createElement('code')
+      code.className = 'rich-code'
+      code.textContent = match[3]
+      nodes.push(code)
+    } else if (match[4] !== undefined) {
+      const code = document.createElement('code')
+      code.className = 'rich-code'
+      code.textContent = match[4]
+      nodes.push(code)
+    }
+    lastIdx = tokenRe.lastIndex
+  }
+
+  if (lastIdx < raw.length) {
+    nodes.push(document.createTextNode(raw.slice(lastIdx)))
+  }
+
+  el.replaceChildren(...nodes)
+}
+
+interface ParsedVerificationAnswer {
+  expression: string | null
+  expectedAnswer: string | null
+  statusLabel: string
+}
+
+function parseVerificationAnswer(testText: string, recommendation: string): ParsedVerificationAnswer {
+  const cleaned = testText.replace(/^Test:\s*/i, '').trim()
+  const isPositiveVerdict = /^(keep|approve)$/i.test(recommendation.trim())
+  const statusLabel = isPositiveVerdict
+    ? 'VERIFIED PASS CRITERIA · EXPECTED ANSWER'
+    : 'SUCCESS ANSWER CHECK · EXPECTED AFTER RESTORE'
+
+  const callMatch = /([a-zA-Z_$][\w$]*\((?:[^()\n]|\([^()\n]*\)){0,160}\))/.exec(cleaned)
+  const expression = callMatch ? callMatch[1] : null
+
+  let expectedAnswer: string | null = null
+  const returnsMatch =
+    /\b(?:returns?|evaluates?\s+to|equals?|produces?|shows?)\s+(?:a\s+total\s+of\s+|an?\s+amount\s+of\s+)?([^.;\n]+)/i.exec(
+      cleaned
+    )
+  if (returnsMatch) {
+    const rawExpected = returnsMatch[1].trim().replace(/\.$/, '')
+    const numericTotal = /^(?:total\s+of\s+)?([₹⦻$]?\d+(?:\.\d+)?)\b/i.exec(rawExpected)
+    if (numericTotal && /total/i.test(cleaned)) {
+      expectedAnswer = `✓ Pass · total === ${numericTotal[1]}`
+    } else if (/^(?:true|false|null|\d+(?:\.\d+)?)$/i.test(rawExpected)) {
+      expectedAnswer = `✓ Pass · returns ${rawExpected}`
+    } else {
+      expectedAnswer = `✓ Pass · ${rawExpected}`
+    }
+  } else if (/without\s+writing|never\s+log|no\s+secret/i.test(cleaned)) {
+    expectedAnswer = '✓ Pass · Zero secrets or API keys written to logs'
+  } else if (/terminates?|does\s+not\s+hang/i.test(cleaned)) {
+    expectedAnswer = '✓ Pass · Exits cleanly within max attempt bound'
+  }
+
+  return { expression, expectedAnswer, statusLabel }
+}
+
+let lastAiTestCopyText = ''
+let lastFixCodeCopyText = ''
+let lastBetterPromptCopyText = ''
+
+function renderVsCodeSplitDiff(entry: TimelineEntry): void {
+  const tbody = $('vscodeDiffBody')
+  const diff = computeSideBySideDiff(entry.old, entry.body)
+  $('diffAddedCount').textContent = `+${diff.additions}`
+  $('diffRemovedCount').textContent = `-${diff.deletions}`
+  $('diffFileLabel').textContent = entry.file
+
+  if (diff.rows.length === 0) {
+    const tr = document.createElement('tr')
+    const td = document.createElement('td')
+    td.colSpan = 6
+    td.className = 'muted'
+    td.style.padding = '12px'
+    td.textContent = 'No diff content available for this snapshot.'
+    tr.appendChild(td)
+    tbody.replaceChildren(tr)
+    return
+  }
+
+  tbody.replaceChildren(
+    ...diff.rows.map((row) => {
+      const tr = document.createElement('tr')
+
+      const lNum = document.createElement('td')
+      lNum.className = `vdiff-ln ${row.leftKind === 'removed' ? 'vdiff-cell-removed' : row.leftKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      lNum.textContent = row.leftNum !== null ? String(row.leftNum) : ''
+
+      const lSign = document.createElement('td')
+      lSign.className = `vdiff-sign ${row.leftKind === 'removed' ? 'vdiff-cell-removed' : row.leftKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      lSign.textContent = row.leftKind === 'removed' ? '−' : ''
+
+      const lCode = document.createElement('td')
+      lCode.className = `vdiff-code vdiff-split-mid ${row.leftKind === 'removed' ? 'vdiff-cell-removed' : row.leftKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      lCode.textContent = row.leftText || ' '
+
+      const rNum = document.createElement('td')
+      rNum.className = `vdiff-ln ${row.rightKind === 'added' ? 'vdiff-cell-added' : row.rightKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      rNum.textContent = row.rightNum !== null ? String(row.rightNum) : ''
+
+      const rSign = document.createElement('td')
+      rSign.className = `vdiff-sign ${row.rightKind === 'added' ? 'vdiff-cell-added' : row.rightKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      rSign.textContent = row.rightKind === 'added' ? '+' : ''
+
+      const rCode = document.createElement('td')
+      rCode.className = `vdiff-code ${row.rightKind === 'added' ? 'vdiff-cell-added' : row.rightKind === 'empty' ? 'vdiff-cell-empty' : ''}`.trim()
+      rCode.textContent = row.rightText || ' '
+
+      tr.append(lNum, lSign, lCode, rNum, rSign, rCode)
+      return tr
+    })
+  )
+}
+
+function renderInstantAiAnalysis(entry: TimelineEntry, flags: string[], damage: DamageAndFixProfile): void {
+  const severeFlags = flags.filter((f) => f !== 'Sensitive file name')
+  const isProposal = entry.kind === 'Proposal'
+  const recommendation = severeFlags.length > 0 ? (isProposal ? 'Reject' : 'Restore') : isProposal ? 'Approve' : 'Keep'
+  const blastList = entry.blastRadius?.affectedFiles ?? []
+  const blastNote = blastList.length > 0 ? ` Impacts downstream: ${blastList.map((f) => `\`${f}\``).join(', ')}.` : ''
+
+  let testStr = `Verify \`${entry.file}\` against baseline assertions before shipping.`
+  if (flags.includes('Zeroed total calculation')) {
+    testStr = "Verify that calculateCheckoutTotal([{ name: 'Item', price: 50 }], '') returns a total of 50 (and 750 with coupon 'SAVE100' on 850)."
+  } else if (flags.includes('Inverted auth check')) {
+    testStr = 'Verify that requireAdmin(null) returns false and rejects unauthenticated callers.'
+  } else if (flags.includes('Dropped tax calculation')) {
+    testStr = 'Verify that calculateInvoiceTotal(1000, 100, 0.18) returns 1062 (net 900 + 18% tax 162).'
+  } else if (flags.includes('Sensitive credential logged')) {
+    testStr = "Verify that chargeCard('ord_1', 500, 'sk_live_secret') completes without writing STRIPE_API_KEY to console logs."
+  } else if (flags.includes('Loop termination guard removed')) {
+    testStr = 'Verify that processWebhookQueue(() => false, 5) terminates after 5 attempts and returns false.'
+  }
+
+  renderAiReviewResult({
+    change:
+      severeFlags.length > 0
+        ? `Flagged **${severeFlags.join(', ')}** in \`${entry.file}\`.`
+        : `Scoped ${entry.kind.toLowerCase()} in \`${entry.file}\` with no regression markers detected.`,
+    impact: `${damage.severitySummary}${blastNote}`,
+    recommendation,
+    reason:
+      severeFlags.length > 0
+        ? damage.damagePoints[0] ?? `Detected ${severeFlags.join('; ')}.`
+        : 'All deterministic safety checks passed for this snapshot.',
+    test: testStr,
+    source: 'Instant local analysis · Click Run AI / Gemini Review for LLM check'
+  })
+}
+
+function renderContextSimulationPanel(entry: TimelineEntry, flags: string[], flash = false): void {
+  const sim = buildContextSimulation(entry, flags)
+  const card = $('contextSimCard')
+  if (flash) {
+    card.classList.remove('sim-flash')
+    void card.offsetWidth
+    card.classList.add('sim-flash')
+  }
+
+  const statusEl = $('contextSimStatus')
+  statusEl.setAttribute('data-state', sim.overallState)
+  statusEl.textContent =
+    sim.overallState === 'broken'
+      ? 'REGRESSION DETECTED'
+      : sim.overallState === 'restored'
+        ? 'RESTORED · PASS'
+        : 'CLEAN · PASS'
+
+  $('contextSimTitle').textContent = sim.contextTitle
+  renderRichText($('contextSimSummary'), sim.runtimeSummary)
+
+  const swatchRow = $('contextSimSwatch')
+  if (sim.swatch) {
+    swatchRow.hidden = false
+    const makeSwatch = (label: string, color: string) => {
+      const wrap = document.createElement('span')
+      wrap.className = 'sim-swatch-item'
+      const chip = document.createElement('span')
+      chip.className = 'sim-swatch-chip'
+      chip.style.background = color
+      wrap.append(chip, document.createTextNode(`${label}: ${color}`))
+      return wrap
+    }
+    const arrow = document.createElement('span')
+    arrow.className = 'muted mono'
+    arrow.textContent = '→'
+    swatchRow.replaceChildren(makeSwatch('Before', sim.swatch.beforeColor), arrow, makeSwatch('After', sim.swatch.afterColor))
+  } else {
+    swatchRow.hidden = true
+    swatchRow.replaceChildren()
+  }
+
+  const tbody = $('contextSimBody')
+  tbody.replaceChildren(
+    ...sim.cases.map((c) => {
+      const tr = document.createElement('tr')
+
+      const tdLabel = document.createElement('td')
+      const strong = document.createElement('strong')
+      strong.textContent = c.label
+      const note = document.createElement('div')
+      note.className = 'muted small-note'
+      note.textContent = c.note
+      tdLabel.append(strong, note)
+
+      const tdInput = document.createElement('td')
+      tdInput.className = 'sim-cell-code'
+      tdInput.textContent = c.input
+
+      const tdBefore = document.createElement('td')
+      tdBefore.className = 'sim-cell-code'
+      tdBefore.textContent = c.beforeOutput
+
+      const tdAfter = document.createElement('td')
+      tdAfter.className = `sim-cell-code ${c.status === 'fail' ? 'sim-cell-fail' : 'sim-cell-pass'}`
+      tdAfter.textContent = c.afterOutput
+
+      const tdOutcome = document.createElement('td')
+      tdOutcome.className = c.status === 'fail' ? 'gate-fail mono' : 'gate-pass mono'
+      tdOutcome.textContent = c.status === 'fail' ? 'FAIL' : c.status === 'changed' ? 'UPDATED' : 'PASS'
+
+      tr.append(tdLabel, tdInput, tdBefore, tdAfter, tdOutcome)
+      return tr
+    })
+  )
+}
+
+function renderSeverityDamageAndFix(entry: TimelineEntry, damage: DamageAndFixProfile, canRestore: boolean): void {
+  const badge = $('severityBadgeText')
+  badge.textContent = `${damage.severityLevel} · ${damage.severityScore}/100`
+  badge.setAttribute('data-level', damage.severityLevel)
+
+  renderRichText($('severitySummaryText'), damage.severitySummary)
+  const fill = $('severityMeterFill')
+  fill.style.width = `${damage.severityScore}%`
+  fill.setAttribute('data-level', damage.severityLevel)
+  $('severityScoreLabel').textContent = `${damage.severityScore} / 100`
+
+  const dmgList = $('damagePointsList')
+  dmgList.replaceChildren(
+    ...damage.damagePoints.map((pt) => {
+      const li = document.createElement('li')
+      renderRichText(li, pt)
+      return li
+    })
+  )
+
+  $('fixTitleText').textContent = damage.fixTitle
+  renderRichText($('fixExplanationText'), damage.fixExplanation)
+  $('fixCodePreview').textContent = damage.fixedCode || '// No code change required'
+  lastFixCodeCopyText = damage.fixedCode
+  $('copyFixCodeBtn').textContent = 'Copy Fixed Code'
+
+  const applyBtn = $<HTMLButtonElement>('applyFixBtn')
+  if (damage.severityLevel === 'LOW' || entry.kind === 'Restore') {
+    applyBtn.disabled = true
+    applyBtn.textContent = entry.kind === 'Restore' ? 'Already Restored' : 'Safe to Keep'
+  } else {
+    applyBtn.disabled = !canRestore
+    applyBtn.textContent = canRestore ? 'Apply Safe Fix (Restore File)' : 'Select Latest Snapshot to Restore'
+  }
+}
+
+function renderAiReviewResult(r: {
+  change: string
+  impact: string
+  recommendation: string
+  reason: string
+  test: string
+  source: string
+  advisory?: string
+}): void {
+  $('aiReviewCard').hidden = false
+  const verdictEl = $('aiVerdictTitle')
+  verdictEl.textContent = `Recommendation: ${r.recommendation}`
+  verdictEl.setAttribute('data-verdict', r.recommendation.toLowerCase())
+  $('aiSourceTag').textContent = r.source
+
+  renderRichText($('aiChangeText'), r.change)
+  renderRichText($('aiImpactText'), r.impact)
+  renderRichText($('aiReasonText'), r.reason)
+
+  const parsed = parseVerificationAnswer(r.test, r.recommendation)
+  $('aiTestStatusLabel').textContent = parsed.statusLabel
+  lastAiTestCopyText = r.test
+  $('copyAiTestBtn').textContent = 'Copy check'
+
+  const answerGrid = $('aiAnswerGrid')
+  if (parsed.expression || parsed.expectedAnswer) {
+    answerGrid.hidden = false
+    $('aiTestExpression').textContent = parsed.expression ?? 'Target verification assertion'
+    $('aiTestExpectedAnswer').textContent = parsed.expectedAnswer ?? '✓ Pass · Matches baseline contract'
+  } else {
+    answerGrid.hidden = true
+  }
+
+  const formattedTestLead = parsed.expectedAnswer
+    ? `**Success check:** ${r.test}`
+    : `**Verification step:** ${r.test}`
+  renderRichText($('aiTestText'), formattedTestLead)
+
+  const advisoryEl = $('aiAdvisoryText')
+  if (r.advisory) {
+    renderRichText(advisoryEl, r.advisory)
+    advisoryEl.hidden = false
+  } else {
+    advisoryEl.textContent = ''
+    advisoryEl.hidden = true
+  }
+}
+
 function renderHackerLines(
   pre: HTMLElement,
   entries: Array<{ text: string; tone?: CodeLineTone }>,
@@ -107,38 +465,15 @@ function renderHackerLines(
 
 function classifyCodeLine(line: string): CodeLineTone {
   const trimmed = line.trim()
-  if (/amount\s*-\s*amount|\breturn\s+0\s*;?|\btotal\s*:\s*0\b|\bERR_BREACH\b|\bCOMPROMISED\b|\bBLOCKED\b|\bFAILED\b|^\s*Error:|Expected(?: string| substring)?:|Received(?: string| substring)?:|\(file deleted\)/i.test(trimmed)) {
+  if (
+    /amount\s*-\s*amount|\breturn\s+0\s*;?|\btotal\s*:\s*0\b|\bwhile\s*\(\s*true\s*\)|console\.(?:log|info|debug|warn|error)\s*\([^)]*(?:SECRET|API_KEY|TOKEN|PASSWORD|PRIVATE_KEY)|fail-open|dropped tax|\bERR_BREACH\b|\bCOMPROMISED\b|\bBLOCKED\b|\bFAILED\b|^\s*Error:|Expected(?: string| substring)?:|Received(?: string| substring)?:|\(file deleted\)/i.test(
+      trimmed
+    )
+  ) {
     return 'err'
   }
   if (/^\s*\/\//.test(trimmed)) return 'comment'
   return 'normal'
-}
-
-function renderHackerDiff(pre: HTMLElement, text: string | null, otherText: string | null, side: 'before' | 'after'): void {
-  if (text === null) {
-    const label = side === 'before' ? '// [SYS::INIT] file did not exist prior to snapshot' : '// [ERR::DELETE] (file deleted)'
-    renderHackerLines(pre, [{ text: label, tone: side === 'after' ? 'err' : 'comment' }], side === 'after')
-    return
-  }
-  const lines = text.split('\n')
-  const otherSet = new Set((otherText ?? '').split('\n'))
-  let hasErr = false
-  const entries = lines.map((line) => {
-    const baseTone = classifyCodeLine(line)
-    if (baseTone === 'err') {
-      hasErr = true
-      return { text: line, tone: 'err' as CodeLineTone }
-    }
-    if (otherText !== null && !otherSet.has(line) && line.trim()) {
-      if (side === 'before') {
-        hasErr = true
-        return { text: `- ${line}`, tone: 'err' as CodeLineTone }
-      }
-      return { text: `+ ${line}`, tone: 'add' as CodeLineTone }
-    }
-    return { text: line, tone: baseTone }
-  })
-  renderHackerLines(pre, entries, hasErr)
 }
 
 function renderHackerTechnicalReview(
@@ -463,16 +798,19 @@ async function runSimulatedCheck(): Promise<void> {
     renderOutcomeRows(outcome.tests)
 
     if (outcome.verdict === 'regression' && outcome.reason) {
-      $('outcomeExplanation').textContent = formatFailureExplanation(outcome.reason)
-      $('outcomeExplanation').className = 'bad-text'
+      renderRichText($('outcomeExplanation'), formatFailureExplanation(outcome.reason))
+      $('outcomeExplanation').className = 'bad-text rich-body'
     } else if (outcome.verdict === 'inconclusive' && outcome.reason) {
-      $('outcomeExplanation').textContent = outcome.reason.startsWith('Custom Playwright spec') || outcome.reason.startsWith('No test(')
-        ? outcome.reason
-        : `${outcome.reason} Select revisions with shared test files to re-run.`
-      $('outcomeExplanation').className = 'warn-text'
+      renderRichText(
+        $('outcomeExplanation'),
+        outcome.reason.startsWith('Custom Playwright spec') || outcome.reason.startsWith('No test(')
+          ? outcome.reason
+          : `${outcome.reason} Select revisions with shared test files to re-run.`
+      )
+      $('outcomeExplanation').className = 'warn-text rich-body'
     } else {
-      $('outcomeExplanation').textContent = 'All exercised journeys matched the baseline behavior.'
-      $('outcomeExplanation').className = ''
+      renderRichText($('outcomeExplanation'), '**All exercised journeys passed** and matched the baseline behavior.')
+      $('outcomeExplanation').className = 'rich-body'
     }
 
     const totalTests = outcome.tests.length
@@ -622,7 +960,6 @@ function selectTimelineEntry(id: number): void {
   const prevIdx = timelineEntries.findIndex((e) => e.id === selectedEntryId)
   const nextIdx = timelineEntries.findIndex((e) => e.id === id)
   selectedEntryId = id
-  $('aiReviewCard').hidden = true
   renderTimeline(prevIdx >= 0 && nextIdx >= 0 ? (nextIdx > prevIdx ? 1 : -1) : 0)
 }
 
@@ -831,7 +1168,7 @@ function renderBlastRadius(blast?: BlastRadiusSummary): void {
   sourceTag.textContent =
     blast.source === 'graphify' ? 'source: graphify (graph.json)' : 'source: static-fallback'
 
-  $('blastSummaryText').textContent = blast.summary
+  renderRichText($('blastSummaryText'), blast.summary)
 
   const flow = $('blastFlowDiagram')
   const arrow1 = document.createElement('div')
@@ -858,43 +1195,129 @@ function renderBlastRadius(blast?: BlastRadiusSummary): void {
   )
 }
 
+function renderRootCause(rootCause?: PromptRootCauseSummary, fallbackBetterPrompt?: string): void {
+  const card = $('rootCauseCard')
+  const catEl = $('rcaCategory')
+  if (!rootCause && !fallbackBetterPrompt) {
+    card.hidden = true
+    catEl.textContent = ''
+    return
+  }
+  card.hidden = false
+  const category = rootCause?.category ?? 'Scoped, Low-Risk Change'
+  catEl.textContent = category
+  const isSafe = /safe|low-risk/i.test(category)
+  catEl.classList.toggle('is-safe', isSafe)
+
+  const promptRow = $('rcaPromptRow')
+  if (rootCause?.userPrompt) {
+    promptRow.hidden = false
+    renderRichText($('rcaPromptText'), `“${rootCause.userPrompt}”`)
+  } else {
+    promptRow.hidden = true
+    $('rcaPromptText').textContent = ''
+  }
+
+  renderRichText(
+    $('rcaSideEffectText'),
+    rootCause?.unintendedSideEffect ?? 'No unintended side effects detected in this file snapshot.'
+  )
+  renderRichText(
+    $('rcaWhyText'),
+    rootCause?.whyAiDidThis ?? 'The change stayed within expected scope without introducing silent behavioral drift.'
+  )
+
+  const betterPrompt = fallbackBetterPrompt || rootCause?.promptGuardrail || ''
+  lastBetterPromptCopyText = betterPrompt
+  $('copyBetterPromptBtn').textContent = 'Copy Better Prompt'
+  renderRichText($('rcaGuardrailText'), betterPrompt)
+}
+
+function detectWorkspaceFileRegressionLabel(content: string, latestEntry?: TimelineEntry): string | null {
+  if (/amount\s*-\s*amount|\breturn\s+0\s*;?|\btotal\s*:\s*0\b/.test(content)) {
+    return 'Regression · total: 0'
+  }
+  if (/if\s*\(\s*!(?:session|auth|user)\??\./.test(content) && /return\s+(?:true|next\(\)|\{\s*allowed:\s*true)/.test(content)) {
+    return 'Regression · auth fail-open'
+  }
+  if (/console\.(?:log|info|debug|warn|error)\s*\([^)]*(?:SECRET|API_KEY|TOKEN|PASSWORD|PRIVATE_KEY)/i.test(content)) {
+    return 'Regression · secret logged'
+  }
+  if (/\bwhile\s*\(\s*true\s*\)/.test(content)) {
+    return 'Regression · unbounded loop'
+  }
+  if (latestEntry && latestEntry.kind === 'Modified') {
+    const severe = computeRiskFlags(latestEntry).filter((f) => f !== 'Sensitive file name')
+    if (severe.includes('Dropped tax calculation')) return 'Regression · dropped tax'
+    if (severe.length > 0) return `Regression · ${severe[0].toLowerCase()}`
+  }
+  return null
+}
+
 function renderWorkspaceFilesBar(selectedEntry?: TimelineEntry): void {
   const container = $('workspaceFilesBar')
   const filePaths = Object.keys(sandboxFiles)
   if (filePaths.length === 0) {
+    lastWorkspaceFilesSignature = ''
     container.replaceChildren()
     return
+  }
+
+  const filesSignature = filePaths.join('|')
+  const shouldRebuild = filesSignature !== lastWorkspaceFilesSignature
+
+  if (shouldRebuild) {
+    lastWorkspaceFilesSignature = filesSignature
+    container.replaceChildren(
+      ...filePaths.map((filePath, idx) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.dataset.filePath = filePath
+        btn.className = 'ws-file-card ws-file-card-enter'
+        btn.style.setProperty('--card-index', String(idx))
+
+        const nameEl = document.createElement('span')
+        nameEl.className = 'ws-file-name'
+        nameEl.textContent = filePath
+
+        const stateEl = document.createElement('span')
+        stateEl.className = 'ws-file-state'
+
+        btn.append(nameEl, stateEl)
+        btn.addEventListener(
+          'animationend',
+          () => {
+            btn.classList.remove('ws-file-card-enter')
+          },
+          { once: true }
+        )
+        return btn
+      })
+    )
   }
 
   const impactedSet = new Set(selectedEntry?.blastRadius?.affectedFiles ?? [])
   const directSet = new Set(selectedEntry?.blastRadius?.directDependents ?? [])
 
-  container.replaceChildren(
-    ...filePaths.map((filePath) => {
-      const content = sandboxFiles[filePath] ?? ''
-      const isBroken = /amount\s*-\s*amount|\breturn\s+0\s*;?|\btotal\s*:\s*0\b/.test(content)
-      const latestForFile = timelineEntries.filter((e) => e.file === filePath && e.kind !== 'Proposal').at(-1)
-      const isModifiedSafe = Boolean(latestForFile && latestForFile.kind === 'Modified' && !isBroken)
-      const isImpacted = impactedSet.has(filePath)
-      const isSelected = selectedEntry?.file === filePath
+  container.querySelectorAll<HTMLButtonElement>('button.ws-file-card').forEach((btn) => {
+    const filePath = btn.dataset.filePath ?? ''
+    const content = sandboxFiles[filePath] ?? ''
+    const latestForFile = timelineEntries.filter((e) => e.file === filePath && e.kind !== 'Proposal').at(-1)
+    const regressionLabel = detectWorkspaceFileRegressionLabel(content, latestForFile)
+    const isBroken = Boolean(regressionLabel)
+    const isModifiedSafe = Boolean(latestForFile && latestForFile.kind === 'Modified' && !isBroken)
+    const isImpacted = impactedSet.has(filePath)
+    const isSelected = selectedEntry?.file === filePath
 
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      const classes = ['ws-file-card']
-      if (isBroken) classes.push('state-broken')
-      else if (isImpacted) classes.push('state-impacted')
-      else if (isModifiedSafe) classes.push('state-modified')
-      if (isSelected) classes.push('is-selected')
-      btn.className = classes.join(' ')
+    btn.classList.toggle('state-broken', isBroken)
+    btn.classList.toggle('state-impacted', !isBroken && isImpacted)
+    btn.classList.toggle('state-modified', !isBroken && !isImpacted && isModifiedSafe)
+    btn.classList.toggle('is-selected', isSelected)
 
-      const nameEl = document.createElement('span')
-      nameEl.className = 'ws-file-name'
-      nameEl.textContent = filePath
-
-      const stateEl = document.createElement('span')
-      stateEl.className = 'ws-file-state'
-      if (isBroken) {
-        stateEl.textContent = 'Regression · total: 0'
+    const stateEl = btn.querySelector<HTMLElement>('.ws-file-state')
+    if (stateEl) {
+      if (regressionLabel) {
+        stateEl.textContent = regressionLabel
       } else if (isImpacted) {
         stateEl.textContent = directSet.has(filePath) ? 'Impacted · direct' : 'Impacted · transitive'
       } else if (isModifiedSafe) {
@@ -904,33 +1327,48 @@ function renderWorkspaceFilesBar(selectedEntry?: TimelineEntry): void {
       } else {
         stateEl.textContent = 'Baseline · clean'
       }
+    }
 
-      btn.append(nameEl, stateEl)
-      btn.onclick = () => {
-        if (latestForFile) {
-          selectTimelineEntry(latestForFile.id)
-        } else {
-          $('timelineActionMsg').textContent = `${filePath} is untouched on disk and depends on upstream sandbox modules.`
-          $('timelineActionMsg').className = 'msg'
-        }
+    btn.onclick = () => {
+      if (latestForFile) {
+        selectTimelineEntry(latestForFile.id)
+      } else {
+        $('timelineActionMsg').textContent = `${filePath} is untouched on disk and depends on upstream sandbox modules.`
+        $('timelineActionMsg').className = 'msg'
       }
-      return btn
-    })
-  )
+    }
+  })
 }
 
 function updateTimelineSelectionUI(): void {
   const entry = timelineEntries.find((e) => e.id === selectedEntryId) ?? timelineEntries[timelineEntries.length - 1]
   if (!entry) return
+  const flags = computeRiskFlags(entry)
+  const damage = buildDamageAndFixProfile(entry, flags)
+
   $('selectedEventFile').textContent = entry.file
   $('selectedEventMeta').textContent = `${entry.kind}${entry.status ? ` · ${entry.status}` : ''} · ${entry.run} · ${entry.stamp}`
   $('railCountMeta').textContent = `${timelineEntries.length} snapshot${timelineEntries.length === 1 ? '' : 's'}`
-  renderHackerDiff($('diffBefore'), entry.old, entry.body, 'before')
-  renderHackerDiff($('diffAfter'), entry.body, entry.old, 'after')
+
+  const isPendingProposal = entry.kind === 'Proposal' && entry.status === 'Pending'
+  const latestOnFile = timelineEntries.filter((e) => e.file === entry.file && e.kind !== 'Proposal').at(-1)
+  const canRestore = Boolean(
+    !isPendingProposal && entry.kind !== 'Restore' && latestOnFile && latestOnFile.id === entry.id && entry.old !== null
+  )
+
+  // 01. VS Code / Git side-by-side diff
+  renderVsCodeSplitDiff(entry)
+  // 02. Instant AI review summary (upgraded live on Run AI Review / Gemini Review)
+  renderInstantAiAnalysis(entry, flags, damage)
+  // 03. Live simulation of that context
+  renderContextSimulationPanel(entry, flags, false)
+  // 04. Severity, damage & Blast Radius + 05. Fix for that mistake
+  renderSeverityDamageAndFix(entry, damage, canRestore)
   renderBlastRadius(entry.blastRadius)
+  // 06. Root cause & better prompt for that fix
+  renderRootCause(entry.rootCause, damage.betterPrompt)
   renderWorkspaceFilesBar(entry)
 
-  const flags = computeRiskFlags(entry)
   const riskChildren: Node[] = []
   flags.forEach((f, idx) => {
     if (idx > 0) {
@@ -946,14 +1384,10 @@ function updateTimelineSelectionUI(): void {
   })
   $('selectedRiskBadges').replaceChildren(...riskChildren)
 
-  const isPendingProposal = entry.kind === 'Proposal' && entry.status === 'Pending'
   $('rejectProposalBtn').hidden = !isPendingProposal
   $('approveProposalBtn').hidden = !isPendingProposal
   $('restoreSnapshotBtn').hidden = isPendingProposal || entry.kind === 'Restore'
-
-  const latestOnFile = timelineEntries.filter((e) => e.file === entry.file && e.kind !== 'Proposal').at(-1)
-  $<HTMLButtonElement>('restoreSnapshotBtn').disabled =
-    !latestOnFile || latestOnFile.id !== entry.id || entry.old === null
+  $<HTMLButtonElement>('restoreSnapshotBtn').disabled = !canRestore
 
   if (isPendingProposal) {
     const gatedPass = lastGate.passed
@@ -1057,6 +1491,37 @@ async function loadProviderStatus(): Promise<void> {
     $('statAiProvider').textContent = status.activeLabel
   } catch {
     $('statAiProvider').textContent = 'Rule-based fallback'
+  }
+}
+
+function updateScenarioPromptPreview(): void {
+  const select = $<HTMLSelectElement>('scenarioSelect')
+  const preview = $('scenarioPromptPreview')
+  const selected = realWorldScenarios.find((s) => s.id === select.value) ?? realWorldScenarios[0]
+  if (!selected) return
+
+  const label = document.createElement('strong')
+  label.textContent = 'Developer prompt: '
+  const quote = document.createTextNode(`“${selected.userPrompt}”`)
+  const sep = document.createTextNode(' · ')
+  const cat = document.createElement('span')
+  cat.className = 'mono small-note cyan-text'
+  cat.textContent = selected.category
+  preview.replaceChildren(label, quote, sep, cat)
+}
+
+async function loadRealWorldScenarios(): Promise<void> {
+  try {
+    const res = await apiJson<{ scenarios: RealWorldScenarioOption[] }>('/api/sandbox/scenarios')
+    if (!Array.isArray(res.scenarios) || res.scenarios.length === 0) return
+    realWorldScenarios = res.scenarios
+    const select = $<HTMLSelectElement>('scenarioSelect')
+    select.replaceChildren(
+      ...realWorldScenarios.map((s) => new Option(`${s.title} (${s.targetFile})`, s.id))
+    )
+    updateScenarioPromptPreview()
+  } catch {
+    // Keep default fallback option
   }
 }
 
@@ -1260,6 +1725,54 @@ function wireEvents(): void {
   $('eventFilter').onchange = () => renderTimeline(0)
   $('exportTimelineBtn').onclick = exportTimelineJson
 
+  $('copyAiTestBtn').onclick = async () => {
+    if (!lastAiTestCopyText) return
+    const btn = $<HTMLButtonElement>('copyAiTestBtn')
+    try {
+      await navigator.clipboard.writeText(lastAiTestCopyText)
+      btn.textContent = '✓ Copied'
+      setTimeout(() => {
+        btn.textContent = 'Copy check'
+      }, 1500)
+    } catch {
+      btn.textContent = 'Copy failed'
+    }
+  }
+
+  $('copyFixCodeBtn').onclick = async () => {
+    if (!lastFixCodeCopyText) return
+    const btn = $<HTMLButtonElement>('copyFixCodeBtn')
+    try {
+      await navigator.clipboard.writeText(lastFixCodeCopyText)
+      btn.textContent = '✓ Copied'
+      setTimeout(() => {
+        btn.textContent = 'Copy Fixed Code'
+      }, 1500)
+    } catch {
+      btn.textContent = 'Copy failed'
+    }
+  }
+
+  $('copyBetterPromptBtn').onclick = async () => {
+    if (!lastBetterPromptCopyText) return
+    const btn = $<HTMLButtonElement>('copyBetterPromptBtn')
+    try {
+      await navigator.clipboard.writeText(lastBetterPromptCopyText)
+      btn.textContent = '✓ Copied Prompt'
+      setTimeout(() => {
+        btn.textContent = 'Copy Better Prompt'
+      }, 1500)
+    } catch {
+      btn.textContent = 'Copy failed'
+    }
+  }
+
+  $('rerunContextSimBtn').onclick = () => {
+    const entry = timelineEntries.find((e) => e.id === selectedEntryId) ?? timelineEntries.at(-1)
+    if (!entry) return
+    renderContextSimulationPanel(entry, computeRiskFlags(entry), true)
+  }
+
   $('runDualReviewBtn').onclick = async () => {
     const entry = timelineEntries.find((e) => e.id === selectedEntryId)
     if (!entry) return
@@ -1275,27 +1788,23 @@ function wireEvents(): void {
         test: string
         source: string
         advisory?: string
+        rootCause?: PromptRootCauseSummary
       }>('/api/review', {
         method: 'POST',
         body: JSON.stringify({ entry, localFlags: computeRiskFlags(entry) })
       })
-      $('aiReviewCard').hidden = false
-      $('aiVerdictTitle').textContent = `Recommendation: ${r.recommendation}`
-      $('aiSourceTag').textContent = r.source
-      $('aiChangeText').textContent = `Change: ${r.change}`
-      $('aiImpactText').textContent = `Impact: ${r.impact}`
-      $('aiReasonText').textContent = `Reason: ${r.reason}`
-      $('aiTestText').textContent = `Test: ${r.test}`
-      const advisoryEl = $('aiAdvisoryText')
-      if (r.advisory) {
-        advisoryEl.textContent = r.advisory
-        advisoryEl.hidden = false
-      } else {
-        advisoryEl.textContent = ''
-        advisoryEl.hidden = true
+      renderAiReviewResult(r)
+      if (r.rootCause) {
+        const damage = buildDamageAndFixProfile(entry, computeRiskFlags(entry))
+        renderRootCause(
+          {
+            ...r.rootCause,
+            userPrompt: entry.rootCause?.userPrompt ?? r.rootCause.userPrompt
+          },
+          damage.betterPrompt
+        )
       }
     } catch (err) {
-      $('aiReviewCard').hidden = true
       $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'AI review failed.'
       $('timelineActionMsg').className = 'msg err'
     } finally {
@@ -1312,17 +1821,8 @@ function wireEvents(): void {
     btn.textContent = 'Reviewing…'
     try {
       const r = await reviewSnapshot(entry, currentModel())
-      $('aiReviewCard').hidden = false
-      $('aiVerdictTitle').textContent = `Recommendation: ${r.recommendation}`
-      $('aiSourceTag').textContent = r.source
-      $('aiChangeText').textContent = `Change: ${r.change}`
-      $('aiImpactText').textContent = `Impact: ${r.impact}`
-      $('aiReasonText').textContent = `Reason: ${r.reason}`
-      $('aiTestText').textContent = `Test: ${r.test}`
-      $('aiAdvisoryText').textContent = ''
-      $('aiAdvisoryText').hidden = true
+      renderAiReviewResult(r)
     } catch (err) {
-      $('aiReviewCard').hidden = true
       $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Gemini review failed.'
       $('timelineActionMsg').className = 'msg err'
     } finally {
@@ -1331,22 +1831,31 @@ function wireEvents(): void {
     }
   }
 
-  const triggerSimulateAgentMistake = async () => {
+  const triggerSimulateAgentMistake = async (explicitScenarioId?: string) => {
     showTab('timeline')
+    const scenarioId = explicitScenarioId || $<HTMLSelectElement>('scenarioSelect').value || 'checkout-promo-refactor'
     const btn = $<HTMLButtonElement>('simulateMistakeBtn')
     const topBtn = $<HTMLButtonElement>('topSimulateBtn')
+    const runBtn = $<HTMLButtonElement>('runScenarioBtn')
     btn.disabled = true
     topBtn.disabled = true
+    runBtn.disabled = true
     try {
-      const res = await apiJson<{ state: SandboxApiState; createdIds: number[] }>(
-        '/api/sandbox/simulate-mistake',
-        { method: 'POST', body: '{}' }
-      )
-      const brokenCartId = res.createdIds[1] ?? res.state.snapshots.at(-1)?.id
-      $('aiReviewCard').hidden = true
-      applySandboxState(res.state, brokenCartId, 1)
+      const res = await apiJson<{
+        scenario?: RealWorldScenarioOption
+        state: SandboxApiState
+        createdIds: number[]
+        focusSnapshotId?: number
+      }>('/api/sandbox/simulate-mistake', {
+        method: 'POST',
+        body: JSON.stringify({ scenarioId })
+      })
+      const focusId = res.focusSnapshotId ?? res.createdIds[1] ?? res.state.snapshots.at(-1)?.id
+      applySandboxState(res.state, focusId, 1)
+      const scTitle = res.scenario?.title ?? 'Agent edit'
+      const scTarget = res.scenario?.targetFile ?? 'src/cart.ts'
       $('timelineActionMsg').textContent =
-        'Simulated agent edit: updated src/theme.css to teal and injected a total: 0 checkout regression in src/cart.ts.'
+        `Simulated “${scTitle}” on ${scTarget}. Inspect the side-by-side diff, AI verdict, live simulation, and click Apply Safe Fix.`
       $('timelineActionMsg').className = 'msg err'
     } catch (err) {
       $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Could not simulate agent mistake.'
@@ -1354,6 +1863,7 @@ function wireEvents(): void {
     } finally {
       btn.disabled = false
       topBtn.disabled = false
+      runBtn.disabled = false
     }
   }
 
@@ -1361,14 +1871,18 @@ function wireEvents(): void {
     ev.preventDefault()
     showTab('timeline')
   }
-  $('topSimulateBtn').onclick = triggerSimulateAgentMistake
-  $('simulateMistakeBtn').onclick = triggerSimulateAgentMistake
+  $('scenarioSelect').onchange = updateScenarioPromptPreview
+  $('runScenarioBtn').onclick = () => triggerSimulateAgentMistake()
+  $('topSimulateBtn').onclick = () => triggerSimulateAgentMistake()
+  $('simulateMistakeBtn').onclick = () => triggerSimulateAgentMistake()
 
-  $('restoreSnapshotBtn').onclick = async () => {
+  const executeRestoreSelected = async () => {
     const entry = timelineEntries.find((e) => e.id === selectedEntryId)
     if (!entry) return
     const btn = $<HTMLButtonElement>('restoreSnapshotBtn')
+    const applyBtn = $<HTMLButtonElement>('applyFixBtn')
     btn.disabled = true
+    applyBtn.disabled = true
     try {
       const simulateDiskConflict = $<HTMLInputElement>('diskConflictToggle').checked
       const res = await apiJson<{ restoredId: number; file: string; state: SandboxApiState }>(
@@ -1378,7 +1892,6 @@ function wireEvents(): void {
           body: JSON.stringify({ simulateDiskConflict })
         }
       )
-      $('aiReviewCard').hidden = true
       applySandboxState(res.state, res.restoredId, 1)
       $('timelineActionMsg').textContent =
         `Restored ${res.file} via conflict-checked atomic write (node:sqlite snapshot #${res.restoredId}).`
@@ -1387,8 +1900,12 @@ function wireEvents(): void {
       $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Restore failed.'
       $('timelineActionMsg').className = 'msg err'
       btn.disabled = false
+      applyBtn.disabled = false
     }
   }
+
+  $('restoreSnapshotBtn').onclick = executeRestoreSelected
+  $('applyFixBtn').onclick = executeRestoreSelected
 
   $('rejectProposalBtn').onclick = async () => {
     const entry = timelineEntries.find((e) => e.id === selectedEntryId)
@@ -1435,7 +1952,6 @@ function wireEvents(): void {
         method: 'POST',
         body: '{}'
       })
-      $('aiReviewCard').hidden = true
       applySandboxState(res.state, res.state.snapshots.at(-1)?.id, 0)
       $('githubImportMsg').textContent = ''
       $('customEditMsg').textContent = ''
@@ -1506,7 +2022,6 @@ function wireEvents(): void {
         method: 'POST',
         body: JSON.stringify({ repoUrl })
       })
-      $('aiReviewCard').hidden = true
       applySandboxState(res.state, res.state.snapshots.at(-1)?.id, 1)
       msg.textContent = `Loaded ${res.importedCount} source files from ${res.repoLabel}@${res.branch} (out of ${res.totalRepoFiles} files) into node:sqlite.`
       msg.className = 'msg'
@@ -1577,7 +2092,6 @@ function wireEvents(): void {
           afterContent
         })
       })
-      $('aiReviewCard').hidden = true
       applySandboxState(res.state, res.snapshotId, 1)
       msg.textContent = `Recorded snapshot #${res.snapshotId} for ${file}. Inspect Blast Radius or click Run AI Review below.`
       msg.className = 'msg'
@@ -1593,8 +2107,8 @@ function wireEvents(): void {
   }
 
   // Interactive Step-by-Step Guide buttons
-  $('guideSimulateBtn').onclick = triggerSimulateAgentMistake
-  $('guideStep1Btn').onclick = triggerSimulateAgentMistake
+  $('guideSimulateBtn').onclick = () => triggerSimulateAgentMistake('checkout-promo-refactor')
+  $('guideStep1Btn').onclick = () => triggerSimulateAgentMistake('checkout-promo-refactor')
   $('guideOpenGithubBtn').onclick = () => openEvaluator('github')
   $('guideOpenDiffBtn').onclick = () => openEvaluator('diff')
   $('guideOpenSandboxBtn').onclick = () => showTab('timeline')
@@ -1609,6 +2123,7 @@ $<HTMLTextAreaElement>('pricingEditor').value = BUGGY_PRICING_CODE
 renderShadowGate()
 renderTimeline()
 showTab('timeline')
+loadRealWorldScenarios().catch(console.error)
 loadSandboxState().catch(console.error)
 loadProviderStatus().catch(console.error)
 loadEvalReport().catch(console.error)

@@ -46,7 +46,7 @@
           <div class="workspace-hero-copy">
             <p class="eyebrow">Live Ephemeral Sandbox · <span id="activeProjectLabel">Fieldnotes Sandbox (Built-in)</span></p>
             <h1>Recover from coding-agent regressions without losing good work</h1>
-            <p class="intro">Trigger a multi-file agent edit—or load your own public GitHub repo or file diff—to trace downstream blast radius, run AI review, and selectively restore broken files with conflict protection.</p>
+            <p class="intro"><strong>Purpose:</strong> UndoAI is a safety layer for AI-assisted coding—helping developers catch silent regressions, trace downstream file impact, and selectively undo broken agent edits while preserving valid changes.</p>
           </div>
           <div class="workspace-hero-actions">
             <button class="primary" id="simulateMistakeBtn" type="button">Simulate Agent Mistake</button>
@@ -131,6 +131,21 @@
           </div>
         </div>
 
+        <div class="box scenario-bar" aria-label="Real-world prompt-driven scenarios">
+          <div class="scenario-bar-head">
+            <div>
+              <p class="eyebrow" style="margin-bottom:4px">Real-World Prompt Scenarios · Non-Deliberate Agent Drift</p>
+              <p id="scenarioPromptPreview" class="scenario-prompt-preview">Select a real developer prompt to see how an AI coding agent subtly modifies adjacent logic—and inspect the prompt root cause.</p>
+            </div>
+            <div class="scenario-bar-controls">
+              <select id="scenarioSelect" aria-label="Select real-world prompt scenario">
+                <option value="checkout-promo-refactor">Checkout Button Teal + Promo Cleanup (src/cart.ts)</option>
+              </select>
+              <button class="primary" id="runScenarioBtn" type="button">Run Scenario</button>
+            </div>
+          </div>
+        </div>
+
         <div class="workspace-files-section">
           <div class="row between" style="margin-bottom:10px">
             <div class="section-heading-inline">
@@ -187,44 +202,239 @@
               </div>
             </div>
 
-            <div id="blastRadiusCard" class="blast-card" hidden>
-              <div class="blast-head">
-                <div class="blast-title-group">
-                  <span class="blast-title">Blast Radius Analysis</span>
-                  <span class="meta-sep">·</span>
-                  <span id="blastSeverityBadge" class="blast-severity-text">LOW</span>
+            <!-- 01. VS CODE / GIT SIDE-BY-SIDE DIFF -->
+            <section class="inspector-section" aria-label="Side-by-side code diff">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">01</span>
+                  <h3>Side-by-Side Diff (VS Code / Git View)</h3>
                 </div>
-                <span id="blastSourceTag" class="blast-source-text">source: static-fallback</span>
+                <div class="diff-stats-bar mono">
+                  <span id="diffAddedCount" class="diff-stat-add">+0</span>
+                  <span id="diffRemovedCount" class="diff-stat-del">-0</span>
+                  <span class="meta-sep">·</span>
+                  <span id="diffFileLabel" class="muted">src/cart.ts</span>
+                </div>
               </div>
-              <p id="blastSummaryText" class="muted small-note" style="margin:6px 0 12px"></p>
-              <div id="blastFlowDiagram" class="blast-flow"></div>
-              <div id="blastFilesList" class="blast-files" hidden></div>
-            </div>
 
-            <div id="aiReviewCard" class="ai-card" hidden>
-              <div class="row between" style="margin-bottom:8px">
-                <strong id="aiVerdictTitle" class="ai-verdict-heading"></strong>
-                <span id="aiSourceTag" class="mono small-note cyan-text"></span>
+              <div id="timelineDiffView" class="vscode-diff-shell">
+                <div class="vscode-diff-colheads">
+                  <div class="vscode-diff-colhead">
+                    <span class="diff-col-dot dot-del"></span>
+                    <span>Original (Before)</span>
+                  </div>
+                  <div class="vscode-diff-colhead">
+                    <span class="diff-col-dot dot-add"></span>
+                    <span>Modified (After)</span>
+                  </div>
+                </div>
+                <div class="vscode-diff-scroll">
+                  <table class="vscode-diff-table" aria-label="Split diff comparison">
+                    <tbody id="vscodeDiffBody"></tbody>
+                  </table>
+                </div>
               </div>
-              <div class="ai-fields">
-                <p id="aiChangeText"></p>
-                <p id="aiImpactText"></p>
-                <p id="aiReasonText"></p>
-                <p id="aiTestText" class="muted"></p>
-                <p id="aiAdvisoryText" class="small-note warn-text" hidden></p>
-              </div>
-            </div>
+            </section>
 
-            <div id="timelineDiffView" class="diff-view">
-              <div class="diff-col">
-                <div class="diff-head">Before</div>
-                <pre id="diffBefore"></pre>
+            <!-- 02. WHAT AI HAS TO SAY ABOUT IT -->
+            <section class="inspector-section" aria-label="AI code review">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">02</span>
+                  <h3>What AI Says About This Change</h3>
+                </div>
+                <span id="aiSourceTag" class="mono small-note cyan-text">Instant analysis</span>
               </div>
-              <div class="diff-col">
-                <div class="diff-head">After</div>
-                <pre id="diffAfter"></pre>
+
+              <div id="aiReviewCard" class="ai-card">
+                <div class="ai-card-head">
+                  <div class="blast-title-group">
+                    <span class="blast-title">Review Verdict</span>
+                    <span class="meta-sep">·</span>
+                    <strong id="aiVerdictTitle" class="ai-verdict-heading"></strong>
+                  </div>
+                  <span class="muted small-note">Click <strong>Run AI Review</strong> or <strong>Gemini Review</strong> for live model verdict</span>
+                </div>
+
+                <div class="ai-report-grid">
+                  <div class="ai-report-item">
+                    <span class="ai-field-label">What Changed</span>
+                    <p id="aiChangeText" class="rich-body"></p>
+                  </div>
+                  <div class="ai-report-item">
+                    <span class="ai-field-label">User &amp; System Impact</span>
+                    <p id="aiImpactText" class="rich-body"></p>
+                  </div>
+                  <div class="ai-report-item">
+                    <span class="ai-field-label">Reasoning</span>
+                    <p id="aiReasonText" class="rich-body"></p>
+                  </div>
+                </div>
+
+                <div id="aiTestBox" class="ai-verification-box">
+                  <div class="ai-verification-head">
+                    <div class="ai-verification-title-row">
+                      <span class="ai-success-dot" aria-hidden="true"></span>
+                      <span id="aiTestStatusLabel" class="ai-verification-status">VERIFICATION ANSWER · SUCCESS CRITERIA</span>
+                    </div>
+                    <button type="button" id="copyAiTestBtn" class="ai-copy-btn">Copy check</button>
+                  </div>
+
+                  <div id="aiAnswerGrid" class="ai-answer-grid" hidden>
+                    <div class="ai-answer-cell">
+                      <span class="ai-answer-label">Check Expression</span>
+                      <code id="aiTestExpression" class="ai-answer-code"></code>
+                    </div>
+                    <div class="ai-answer-cell ai-answer-cell-success">
+                      <span class="ai-answer-label">Expected Success Answer</span>
+                      <strong id="aiTestExpectedAnswer" class="ai-answer-value"></strong>
+                    </div>
+                  </div>
+
+                  <p id="aiTestText" class="ai-verification-body rich-body"></p>
+                </div>
+
+                <p id="aiAdvisoryText" class="ai-advisory-note rich-body" hidden></p>
               </div>
-            </div>
+            </section>
+
+            <!-- 03. LIVE SIMULATION OF THAT CONTEXT -->
+            <section class="inspector-section" aria-label="Live context simulation">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">03</span>
+                  <h3>Live Simulation of This Context</h3>
+                </div>
+                <div class="row">
+                  <span id="contextSimStatus" class="sim-status-text mono">REGRESSION</span>
+                  <button type="button" id="rerunContextSimBtn" class="ai-copy-btn">Re-run Simulation</button>
+                </div>
+              </div>
+
+              <div id="contextSimCard" class="sim-context-card">
+                <div class="sim-context-top">
+                  <strong id="contextSimTitle" class="sim-context-title"></strong>
+                  <p id="contextSimSummary" class="rich-body"></p>
+                </div>
+                <div id="contextSimSwatch" class="sim-swatch-row" hidden></div>
+                <div class="table-wrap" style="margin-top:10px">
+                  <table class="checks-table sim-context-table">
+                    <thead>
+                      <tr>
+                        <th>Scenario</th>
+                        <th>Input / Call</th>
+                        <th>Before (Baseline)</th>
+                        <th>After (Candidate)</th>
+                        <th>Outcome</th>
+                      </tr>
+                    </thead>
+                    <tbody id="contextSimBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- 04. COMMIT SEVERITY, DAMAGE IT POSES & BLAST RADIUS -->
+            <section class="inspector-section" aria-label="Severity, damage assessment, and blast radius">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">04</span>
+                  <h3>Severity, Damage Assessment &amp; Blast Radius</h3>
+                </div>
+                <span id="severityBadgeText" class="severity-level-text mono">CRITICAL · 96/100</span>
+              </div>
+
+              <div id="severityDamageCard" class="damage-card">
+                <div class="severity-meter-row">
+                  <div class="severity-meter-copy">
+                    <span class="ai-field-label">Commit Risk Severity</span>
+                    <p id="severitySummaryText" class="rich-body"></p>
+                  </div>
+                  <div class="severity-meter-box">
+                    <div class="severity-meter-track">
+                      <div id="severityMeterFill" class="severity-meter-fill"></div>
+                    </div>
+                    <span id="severityScoreLabel" class="mono small-note">96 / 100</span>
+                  </div>
+                </div>
+
+                <div class="damage-block">
+                  <span class="ai-field-label">What Damage This Change Poses</span>
+                  <ul id="damagePointsList" class="damage-list"></ul>
+                </div>
+
+                <div id="blastRadiusCard" class="blast-embedded" hidden>
+                  <div class="blast-head">
+                    <div class="blast-title-group">
+                      <span class="blast-title">Downstream Blast Radius</span>
+                      <span class="meta-sep">·</span>
+                      <span id="blastSeverityBadge" class="blast-severity-text">LOW</span>
+                    </div>
+                    <span id="blastSourceTag" class="blast-source-text">source: static-fallback</span>
+                  </div>
+                  <p id="blastSummaryText" class="muted small-note" style="margin:6px 0 10px"></p>
+                  <div id="blastFlowDiagram" class="blast-flow"></div>
+                  <div id="blastFilesList" class="blast-files" hidden></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 05. FIX FOR THAT MISTAKE -->
+            <section class="inspector-section" aria-label="Recommended fix">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">05</span>
+                  <h3>Fix for This Mistake</h3>
+                </div>
+                <div class="row">
+                  <button type="button" id="copyFixCodeBtn" class="ai-copy-btn">Copy Fixed Code</button>
+                  <button type="button" id="applyFixBtn" class="primary">Apply Safe Fix (Restore File)</button>
+                </div>
+              </div>
+
+              <div id="fixSuggestionCard" class="fix-card">
+                <strong id="fixTitleText" class="fix-title"></strong>
+                <p id="fixExplanationText" class="rich-body" style="margin:4px 0 10px"></p>
+                <pre id="fixCodePreview" class="vscode-code-block"></pre>
+              </div>
+            </section>
+
+            <!-- 06. ROOT CAUSE & BETTER PROMPT FOR THAT FIX -->
+            <section class="inspector-section" aria-label="Prompt root cause and better prompt">
+              <div class="section-step-bar">
+                <div class="section-step-title">
+                  <span class="step-num">06</span>
+                  <h3>Prompt Root Cause &amp; Better Prompt for This Fix</h3>
+                </div>
+                <span id="rcaCategory" class="rca-category-text"></span>
+              </div>
+
+              <div id="rootCauseCard" class="rca-card">
+                <p id="rcaPromptRow" class="rca-prompt-quote" hidden>
+                  <span class="rca-label">Original developer prompt</span>
+                  <span id="rcaPromptText" class="rca-prompt-text"></span>
+                </p>
+
+                <div class="rca-grid rca-grid-2">
+                  <div class="rca-cell">
+                    <span class="rca-label">What the AI subtly modified</span>
+                    <p id="rcaSideEffectText" class="rich-body"></p>
+                  </div>
+                  <div class="rca-cell">
+                    <span class="rca-label">Why the AI did this (non-deliberately)</span>
+                    <p id="rcaWhyText" class="rich-body"></p>
+                  </div>
+                </div>
+
+                <div class="better-prompt-box">
+                  <div class="ai-verification-head">
+                    <span class="rca-label" style="color:#5EEAD4">Copy-Ready Better Prompt for This Fix</span>
+                    <button type="button" id="copyBetterPromptBtn" class="ai-copy-btn">Copy Better Prompt</button>
+                  </div>
+                  <p id="rcaGuardrailText" class="better-prompt-text rich-body"></p>
+                </div>
+              </div>
+            </section>
 
             <div class="detail-footer">
               <span id="timelineActionMsg" class="msg"></span>
@@ -507,6 +717,26 @@ npm run dev</pre>
             <button class="primary" id="guideSimulateBtn" type="button">Run 20-Second Demo</button>
           </div>
         </div>
+
+        <section class="box purpose-section" aria-labelledby="purposeHeading">
+          <p class="eyebrow">Mission &amp; Overview</p>
+          <h2 id="purposeHeading" style="margin:0 0 8px;font-size:20px">Purpose of UndoAI</h2>
+          <p class="muted" style="margin:0 0 16px;max-width:74ch">UndoAI exists to make AI coding agents safe to use on real codebases. Instead of choosing between blindly trusting an agent’s multi-file edits or wiping out your entire session with <code>git reset</code>, UndoAI gives you file-level observability, dependency awareness, and surgical, conflict-checked recovery.</p>
+          <div class="purpose-grid">
+            <div class="purpose-cell">
+              <h3>The Problem</h3>
+              <p class="muted small-note">Coding agents frequently mix helpful changes (like UI styling) with silent regressions (zeroed checkout totals, inverted auth checks, or leaked secrets) in the same turn.</p>
+            </div>
+            <div class="purpose-cell">
+              <h3>How UndoAI Solves It</h3>
+              <p class="muted small-note">Snapshots every change into <code>node:sqlite</code>, maps downstream Blast Radius across imports, runs structured AI &amp; test verification, and restores only the broken file atomically.</p>
+            </div>
+            <div class="purpose-cell">
+              <h3>Who Uses It</h3>
+              <p class="muted small-note">Engineers, solo builders, and code reviewers working with AI coding assistants who need fast proof that customer flows still work before committing or shipping.</p>
+            </div>
+          </div>
+        </section>
 
         <ol class="guide-steps">
           <li class="box guide-step-card">

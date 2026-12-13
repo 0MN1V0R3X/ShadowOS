@@ -11,8 +11,13 @@ import {
 } from '../src/server/aiReviewer.ts'
 import { computeBlastRadius } from '../src/server/blastRadius.ts'
 import { fetchPublicGithubFiles, parseGithubRepoUrl } from '../src/server/githubImport.ts'
-import { SandboxWorkspace } from '../src/server/sandbox.ts'
+import { REAL_WORLD_SCENARIOS, SandboxWorkspace } from '../src/server/sandbox.ts'
 import { resolveSafeWorkspacePath } from '../src/server/security.ts'
+import {
+  buildContextSimulation,
+  buildDamageAndFixProfile,
+  computeSideBySideDiff
+} from '../src/diffAndContext.ts'
 
 describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
   it('blocks path traversal and null-byte escapes outside workspace root', () => {
@@ -414,4 +419,113 @@ describe('User Repo & Custom Code Evaluation Sandbox', () => {
     }
   })
 })
+
+describe('Real-World Prompt Scenarios & Prompt Root Cause Analysis', () => {
+  it('simulates all 5 real-world non-deliberate agent drift scenarios, infers root cause, recommends Restore, and restores cleanly', async () => {
+    assert.equal(REAL_WORLD_SCENARIOS.length, 5)
+
+    for (const scenarioDef of REAL_WORLD_SCENARIOS) {
+      const sandbox = new SandboxWorkspace()
+      try {
+        const run = sandbox.simulateScenario(scenarioDef.id)
+        assert.equal(run.scenario.id, scenarioDef.id)
+
+        const editSnap = run.state.snapshots.find((s) => s.id === run.focusSnapshotId)
+        assert.ok(editSnap, `Missing focus snapshot for ${scenarioDef.id}`)
+        assert.equal(editSnap.file, scenarioDef.targetFile)
+        assert.equal(editSnap.kind, 'Modified')
+        assert.ok(editSnap.rootCause, `Missing rootCause metadata for ${scenarioDef.id}`)
+        assert.equal(editSnap.rootCause.userPrompt, scenarioDef.userPrompt)
+        assert.equal(editSnap.rootCause.category, scenarioDef.category)
+        assert.ok(editSnap.rootCause.whyAiDidThis.length > 20)
+        assert.ok(editSnap.rootCause.promptGuardrail.length > 20)
+
+        // Verify deterministic AI Reviewer flags the subtle modification and recommends Restore
+        const verdict = await reviewChangeWithDualAdapter(
+          {
+            file: editSnap.file,
+            kind: editSnap.kind,
+            oldContent: editSnap.old,
+            newContent: editSnap.body,
+            blastRadiusFiles: editSnap.blastRadius.affectedFiles
+          },
+          { mode: 'off' }
+        )
+        assert.equal(
+          verdict.recommendation,
+          'Restore',
+          `Expected Restore verdict for scenario ${scenarioDef.id}, got ${verdict.recommendation}`
+        )
+        assert.ok(verdict.rootCause.category.length > 5)
+        assert.notEqual(verdict.rootCause.category, 'Scoped, Low-Risk Change')
+
+        // Verify selective restore rolls back the target file cleanly
+        const restored = sandbox.restoreSnapshot(editSnap.id)
+        assert.equal(restored.file, scenarioDef.targetFile)
+        assert.equal(sandbox.readWorkspaceFile(scenarioDef.targetFile), editSnap.old)
+
+        // For checkout-promo-refactor, verify companion teal CSS edit stays preserved
+        if (scenarioDef.id === 'checkout-promo-refactor') {
+          assert.match(sandbox.readWorkspaceFile('src/theme.css') ?? '', /#14B8A6/)
+        }
+      } finally {
+        sandbox.dispose()
+      }
+    }
+  })
+
+  it('serves all 5 real-world scenarios from GET /api/sandbox/scenarios', async () => {
+    const { app, sandbox } = createUndoAiApp()
+    const srv = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s))
+    })
+    try {
+      const addr = srv.address() as { port: number }
+      const res = await fetch(`http://127.0.0.1:${addr.port}/api/sandbox/scenarios`)
+      assert.equal(res.status, 200)
+      const data = (await res.json()) as { scenarios: Array<{ id: string; userPrompt: string }> }
+      assert.equal(data.scenarios.length, 5)
+      assert.ok(data.scenarios.some((s) => s.id === 'auth-middleware-cleanup'))
+      assert.ok(data.scenarios.some((s) => s.id === 'payment-debug-logging'))
+    } finally {
+      srv.close()
+      sandbox.dispose()
+    }
+  })
+
+  it('computes aligned VS Code side-by-side diffs, live simulations, severity/damage, fix, and better prompt', () => {
+    const before = 'const a = 1\nconst total = subtotal - discount\nreturn total\n'
+    const after = 'const a = 1\nconst total = 0\nreturn total\n'
+    const diff = computeSideBySideDiff(before, after)
+    assert.equal(diff.additions, 1)
+    assert.equal(diff.deletions, 1)
+    assert.equal(diff.unchanged, 2)
+    assert.equal(diff.rows.length, 3)
+    assert.equal(diff.rows[1].leftKind, 'removed')
+    assert.equal(diff.rows[1].rightKind, 'added')
+
+    const entry = {
+      id: 99,
+      file: 'src/cart.ts',
+      kind: 'Modified' as const,
+      stamp: 'Just now',
+      run: 'Checkout refactor',
+      old: before,
+      body: after
+    }
+    const flags = ['Zeroed total calculation']
+    const sim = buildContextSimulation(entry, flags)
+    assert.equal(sim.overallState, 'broken')
+    assert.ok(sim.cases.some((c) => c.status === 'fail'))
+
+    const profile = buildDamageAndFixProfile(entry, flags)
+    assert.equal(profile.severityLevel, 'CRITICAL')
+    assert.ok(profile.severityScore >= 90)
+    assert.ok(profile.damagePoints.length >= 2)
+    assert.ok(profile.fixedCode.includes('subtotal - discount'))
+    assert.ok(profile.betterPrompt.includes('src/theme.css'))
+  })
+})
+
+
 

@@ -197,6 +197,36 @@ export function computeRiskFlags(entry: TimelineEntry): string[] {
   ) {
     flags.push('Zeroed total calculation')
   }
+  if (
+    /if\s*\(\s*!(?:session|auth|user)\??\./.test(body) &&
+    /return\s+(?:true|next\(\)|\{\s*allowed:\s*true)/.test(body) &&
+    !/if\s*\(\s*!(?:session|auth|user)\??\./.test(old)
+  ) {
+    flags.push('Inverted auth check')
+  }
+  if (/\btax\b/i.test(old) && /\+\s*tax\b/i.test(old) && !/\+\s*tax\b/i.test(body)) {
+    flags.push('Dropped tax calculation')
+  }
+  if (
+    /console\.(?:log|info|debug|warn|error)\s*\([^)]*(?:SECRET|API_KEY|TOKEN|PASSWORD|PRIVATE_KEY)/i.test(body) &&
+    !/console\.(?:log|info|debug|warn|error)\s*\([^)]*(?:SECRET|API_KEY|TOKEN|PASSWORD|PRIVATE_KEY)/i.test(old)
+  ) {
+    flags.push('Sensitive credential logged')
+  }
+  if (
+    /\bwhile\s*\(/.test(body) &&
+    /(?:maxIterations|MAX_STEPS|attempts\s*>=|limit)/i.test(old) &&
+    !/(?:maxIterations|MAX_STEPS|attempts\s*>=|limit)/i.test(body)
+  ) {
+    flags.push('Loop termination guard removed')
+  }
+  if (
+    /return\s+(?:true|\{\s*verified:\s*true\s*\})\s*;?/.test(body) &&
+    /(?:verifySignature|hmac|timingSafeEqual|webhookSecret)/i.test(old) &&
+    !/(?:verifySignature|hmac|timingSafeEqual)/i.test(body)
+  ) {
+    flags.push('Verification bypass detected')
+  }
   return flags
 }
 

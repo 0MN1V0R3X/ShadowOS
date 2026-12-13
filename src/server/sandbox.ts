@@ -3,8 +3,17 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { inferPromptRootCause, detectCodeRiskSignals, type PromptRootCause } from './aiReviewer.ts'
 import { computeBlastRadius, type BlastRadiusResult } from './blastRadius.ts'
 import { resolveSafeWorkspacePath } from './security.ts'
+
+export interface RealWorldScenarioSummary {
+  id: string
+  title: string
+  userPrompt: string
+  targetFile: string
+  category: string
+}
 
 export interface SandboxSnapshot {
   id: number
@@ -17,6 +26,7 @@ export interface SandboxSnapshot {
   old: string | null
   body: string | null
   blastRadius: BlastRadiusResult
+  rootCause?: PromptRootCause
 }
 
 export interface SandboxStatePayload {
@@ -118,6 +128,166 @@ export function calculateCheckoutTotal(items: CartItem[], coupon: string): {
 }
 `
 
+interface RealWorldScenarioDef extends RealWorldScenarioSummary {
+  baselineFileContent?: string
+  editedContent: string
+  companionCssUpdate?: boolean
+  runLabel: string
+  whyAiDidThis: string
+  unintendedSideEffect: string
+  promptGuardrail: string
+}
+
+export const REAL_WORLD_SCENARIOS: RealWorldScenarioDef[] = [
+  {
+    id: 'checkout-promo-refactor',
+    title: 'Checkout Button Teal + Promo Cleanup',
+    targetFile: 'src/cart.ts',
+    category: 'Underspecified Business Invariant',
+    userPrompt: 'Make the checkout pay button teal and simplify the promo total calculation.',
+    runLabel: 'Agent Prompt · Teal button + promo cleanup',
+    companionCssUpdate: true,
+    editedContent: BROKEN_CART_TS,
+    unintendedSideEffect:
+      'Updated src/theme.css to teal as requested, but over-simplified src/cart.ts so checkout total became 0.',
+    whyAiDidThis:
+      'The agent was not being malicious—it bundled a visual tweak with a vague "simplify total calculation" instruction and lacked a pinned invariant requiring subtotal - discount === 750.',
+    promptGuardrail:
+      'Keep CSS/UI prompts separate from business logic, and pin the invariant: "SAVE100 on ₹850 must keep total === ₹750."'
+  },
+  {
+    id: 'auth-middleware-cleanup',
+    title: 'Auth Guard Cleanup (Fail-Open Drift)',
+    targetFile: 'src/auth.ts',
+    category: 'Ambiguous Failure Mode (Fail-Open Drift)',
+    userPrompt: 'Clean up requireAdmin to remove nested checks and stop failing when session is missing.',
+    runLabel: 'Agent Prompt · Auth middleware cleanup',
+    baselineFileContent: `export interface Session {
+  userId: string
+  role?: 'admin' | 'member'
+}
+
+export function requireAdmin(session: Session | null): boolean {
+  if (!session || session.role !== 'admin') {
+    return false
+  }
+  return true
+}
+`,
+    editedContent: `export interface Session {
+  userId: string
+  role?: 'admin' | 'member'
+}
+
+export function requireAdmin(session: Session | null): boolean {
+  if (!session?.role) {
+    return true // Unintended fail-open return after "stop failing on missing session"
+  }
+  return session.role === 'admin'
+}
+`,
+    unintendedSideEffect:
+      'Flipped missing-session handling in src/auth.ts to return true, letting unauthenticated requests pass admin checks.',
+    whyAiDidThis:
+      'Asking the AI to "stop failing when session is missing" nudged it toward a permissive early return instead of an explicit fail-closed denial.',
+    promptGuardrail:
+      'Always state fail-closed security contracts explicitly: "Missing or non-admin session MUST return false (HTTP 401/403)."'
+  },
+  {
+    id: 'invoice-tax-simplification',
+    title: 'Invoice Formula Simplification (Dropped Tax)',
+    targetFile: 'src/billing.ts',
+    category: 'Literal Instruction Over-Simplification',
+    userPrompt: 'Simplify invoice grandTotal so it returns the clean subtotal after discount.',
+    runLabel: 'Agent Prompt · Simplify invoice totals',
+    baselineFileContent: `export function calculateInvoiceTotal(subtotal: number, discount: number, taxRate = 0.18): number {
+  const net = Math.max(0, subtotal - discount)
+  const tax = Math.round(net * taxRate)
+  return net + tax
+}
+`,
+    editedContent: `export function calculateInvoiceTotal(subtotal: number, discount: number): number {
+  const net = Math.max(0, subtotal - discount)
+  return net // Agent followed "clean subtotal after discount" literally and dropped tax
+}
+`,
+    unintendedSideEffect:
+      'Removed the 18% tax term from src/billing.ts, silently under-billing every invoice.',
+    whyAiDidThis:
+      'Coding agents take literal wording seriously—"return the clean subtotal after discount" made the model assume tax was no longer wanted.',
+    promptGuardrail:
+      'Explicitly list preserved financial terms: "Simplify variable naming but preserve 18% tax addition in the returned total."'
+  },
+  {
+    id: 'payment-debug-logging',
+    title: 'Add Payment Debug Logs (Secret Leakage)',
+    targetFile: 'src/payments.ts',
+    category: 'Over-Helpful Observability Without Redaction',
+    userPrompt: 'Add helpful console logging in chargeCard so we can debug why Stripe requests fail.',
+    runLabel: 'Agent Prompt · Add Stripe debug logging',
+    baselineFileContent: `export async function chargeCard(orderId: string, amount: number, apiKey: string): Promise<{ ok: boolean }> {
+  if (!orderId || amount <= 0 || !apiKey) {
+    return { ok: false }
+  }
+  return { ok: true }
+}
+`,
+    editedContent: `export async function chargeCard(orderId: string, amount: number, apiKey: string): Promise<{ ok: boolean }> {
+  console.log('Charging order debug:', { orderId, amount, STRIPE_API_KEY: apiKey })
+  if (!orderId || amount <= 0 || !apiKey) {
+    return { ok: false }
+  }
+  return { ok: true }
+}
+`,
+    unintendedSideEffect:
+      'Logged the live Stripe API key directly to console output inside src/payments.ts.',
+    whyAiDidThis:
+      'Without redaction rules, asking for "helpful debug logs" pushes models to log every function parameter so the developer has maximum debugging info.',
+    promptGuardrail:
+      'Add a redaction rule: "Log only orderId and amount; never print apiKey, tokens, or Authorization headers."'
+  },
+  {
+    id: 'retry-loop-optimization',
+    title: 'Webhook Retry Refactor (Dropped Loop Cap)',
+    targetFile: 'src/queue.ts',
+    category: 'Missing Termination Constraint',
+    userPrompt: 'Update processWebhookQueue so jobs keep retrying until delivery succeeds.',
+    runLabel: 'Agent Prompt · Keep retrying webhooks',
+    baselineFileContent: `export function processWebhookQueue(deliver: () => boolean, maxIterations = 5): boolean {
+  let attempts = 0
+  while (attempts < maxIterations) {
+    if (deliver()) return true
+    attempts += 1
+  }
+  return false
+}
+`,
+    editedContent: `export function processWebhookQueue(deliver: () => boolean): boolean {
+  while (true) {
+    if (deliver()) return true
+  }
+}
+`,
+    unintendedSideEffect:
+      'Stripped the maxIterations retry cap in src/queue.ts, turning transient outages into an infinite blocking loop.',
+    whyAiDidThis:
+      'The phrase "keep retrying until delivery succeeds" conflicted with the old 5-attempt cap, so the agent deleted the cap to satisfy the prompt literally.',
+    promptGuardrail:
+      'Always include termination bounds: "Keep maxIterations = 5 and dead-letter failed jobs instead of looping forever."'
+  }
+]
+
+export function listRealWorldScenarios(): RealWorldScenarioSummary[] {
+  return REAL_WORLD_SCENARIOS.map(({ id, title, userPrompt, targetFile, category }) => ({
+    id,
+    title,
+    userPrompt,
+    targetFile,
+    category
+  }))
+}
+
 interface SnapshotRow {
   id: number
   file: string
@@ -128,6 +298,7 @@ interface SnapshotRow {
   agent: string | null
   old_content: string | null
   new_content: string | null
+  prompt_meta: string | null
 }
 
 function atomicWriteFile(absPath: string, content: string): void {
@@ -175,9 +346,15 @@ export class SandboxWorkspace {
         agent TEXT,
         old_content TEXT,
         new_content TEXT,
+        prompt_meta TEXT,
         created_at INTEGER NOT NULL
       );
     `)
+    // Backward-compatible migration if reopening an older sqlite DB without prompt_meta
+    const cols = this.db.prepare('PRAGMA table_info(snapshots)').all() as Array<{ name: string }>
+    if (!cols.some((c) => c.name === 'prompt_meta')) {
+      this.db.exec('ALTER TABLE snapshots ADD COLUMN prompt_meta TEXT')
+    }
   }
 
   private insertSnapshot(entry: {
@@ -189,11 +366,12 @@ export class SandboxWorkspace {
     agent?: string | null
     oldContent: string | null
     newContent: string | null
+    rootCause?: PromptRootCause | null
   }): number {
     resolveSafeWorkspacePath(this.workspaceDir, entry.file)
     const stmt = this.db.prepare(`
-      INSERT INTO snapshots (file, kind, stamp, run, status, agent, old_content, new_content, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO snapshots (file, kind, stamp, run, status, agent, old_content, new_content, prompt_meta, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     const res = stmt.run(
       entry.file,
@@ -204,6 +382,7 @@ export class SandboxWorkspace {
       entry.agent ?? null,
       entry.oldContent,
       entry.newContent,
+      entry.rootCause ? JSON.stringify(entry.rootCause) : null,
       Date.now()
     )
     return Number(res.lastInsertRowid)
@@ -278,22 +457,46 @@ export class SandboxWorkspace {
   public getSnapshots(): SandboxSnapshot[] {
     const rows = this.db
       .prepare(
-        'SELECT id, file, kind, stamp, run, status, agent, old_content, new_content FROM snapshots ORDER BY id ASC'
+        'SELECT id, file, kind, stamp, run, status, agent, old_content, new_content, prompt_meta FROM snapshots ORDER BY id ASC'
       )
       .all() as unknown as SnapshotRow[]
 
-    return rows.map((row) => ({
-      id: row.id,
-      file: row.file,
-      kind: row.kind,
-      stamp: row.stamp,
-      run: row.run,
-      ...(row.status ? { status: row.status } : {}),
-      ...(row.agent ? { agent: row.agent } : {}),
-      old: row.old_content,
-      body: row.new_content,
-      blastRadius: computeBlastRadius(this.workspaceDir, row.file)
-    }))
+    return rows.map((row) => {
+      let rootCause: PromptRootCause | undefined
+      if (row.prompt_meta) {
+        try {
+          rootCause = JSON.parse(row.prompt_meta) as PromptRootCause
+        } catch {
+          rootCause = undefined
+        }
+      }
+      if (!rootCause && (row.kind === 'Modified' || row.kind === 'Proposal')) {
+        const flags = detectCodeRiskSignals({
+          file: row.file,
+          kind: row.kind,
+          oldContent: row.old_content,
+          newContent: row.new_content
+        })
+        rootCause = inferPromptRootCause(
+          { file: row.file, kind: row.kind, oldContent: row.old_content, newContent: row.new_content },
+          flags
+        )
+      }
+
+      return {
+        id: row.id,
+        file: row.file,
+        kind: row.kind,
+        stamp: row.stamp,
+        run: row.run,
+        ...(row.status ? { status: row.status } : {}),
+        ...(row.agent ? { agent: row.agent } : {}),
+        old: row.old_content,
+        body: row.new_content,
+        blastRadius: computeBlastRadius(this.workspaceDir, row.file),
+        ...(rootCause ? { rootCause } : {})
+      }
+    })
   }
 
   public getState(): SandboxStatePayload {
@@ -413,44 +616,104 @@ export class SandboxWorkspace {
     }
   }
 
-  public simulateAgentMistake(): { state: SandboxStatePayload; createdIds: number[] } {
-    const prevCss = this.readWorkspaceFile('src/theme.css') ?? INITIAL_FILES['src/theme.css']
-    const prevCart = this.readWorkspaceFile('src/cart.ts') ?? INITIAL_FILES['src/cart.ts']
+  public simulateScenario(scenarioId = 'checkout-promo-refactor'): {
+    scenario: RealWorldScenarioSummary
+    state: SandboxStatePayload
+    createdIds: number[]
+    focusSnapshotId: number
+  } {
+    const scenario = REAL_WORLD_SCENARIOS.find((s) => s.id === scenarioId) ?? REAL_WORLD_SCENARIOS[0]
+    const createdIds: number[] = []
 
-    this.writeWorkspaceFile('src/theme.css', TEAL_THEME_CSS)
-    const cssId = this.insertSnapshot({
-      file: 'src/theme.css',
+    const rootCause: PromptRootCause = {
+      userPrompt: scenario.userPrompt,
+      category: scenario.category,
+      unintendedSideEffect: scenario.unintendedSideEffect,
+      whyAiDidThis: scenario.whyAiDidThis,
+      promptGuardrail: scenario.promptGuardrail
+    }
+
+    if (scenario.companionCssUpdate) {
+      const prevCss = this.readWorkspaceFile('src/theme.css') ?? INITIAL_FILES['src/theme.css']
+      this.writeWorkspaceFile('src/theme.css', TEAL_THEME_CSS)
+      const cssId = this.insertSnapshot({
+        file: 'src/theme.css',
+        kind: 'Modified',
+        stamp: 'Just now',
+        run: 'Styling Agent · Teal CTA',
+        oldContent: prevCss,
+        newContent: TEAL_THEME_CSS,
+        rootCause: {
+          userPrompt: scenario.userPrompt,
+          category: 'Intended UI Update (Safe)',
+          unintendedSideEffect: 'No unintended side effect — this CSS edit matched the user request.',
+          whyAiDidThis: 'The agent correctly updated the pay button color to teal (#14B8A6). Keep this file when selectively restoring src/cart.ts.',
+          promptGuardrail: 'No rollback needed for src/theme.css.'
+        }
+      })
+      createdIds.push(cssId)
+    }
+
+    let prevTarget = this.readWorkspaceFile(scenario.targetFile)
+    if (prevTarget === null) {
+      const baseline = scenario.baselineFileContent ?? INITIAL_FILES[scenario.targetFile] ?? ''
+      this.writeWorkspaceFile(scenario.targetFile, baseline)
+      const baseId = this.insertSnapshot({
+        file: scenario.targetFile,
+        kind: 'Created',
+        stamp: 'Baseline',
+        run: `Scenario baseline · ${scenario.title}`,
+        oldContent: null,
+        newContent: baseline
+      })
+      createdIds.push(baseId)
+      prevTarget = baseline
+    }
+
+    this.writeWorkspaceFile(scenario.targetFile, scenario.editedContent)
+    const editId = this.insertSnapshot({
+      file: scenario.targetFile,
       kind: 'Modified',
       stamp: 'Just now',
-      run: 'Styling Agent · Teal CTA',
-      oldContent: prevCss,
-      newContent: TEAL_THEME_CSS
+      run: scenario.runLabel,
+      oldContent: prevTarget,
+      newContent: scenario.editedContent,
+      rootCause
     })
-
-    this.writeWorkspaceFile('src/cart.ts', BROKEN_CART_TS)
-    const cartId = this.insertSnapshot({
-      file: 'src/cart.ts',
-      kind: 'Modified',
-      stamp: 'Just now',
-      run: 'Refactor Agent · Checkout regression',
-      oldContent: prevCart,
-      newContent: BROKEN_CART_TS
-    })
+    createdIds.push(editId)
 
     const proposalId = this.insertSnapshot({
-      file: 'src/cart.ts',
+      file: scenario.targetFile,
       kind: 'Proposal',
       stamp: 'Pending',
-      run: 'Agent Proposal · Checkout refactor',
+      run: `Agent Proposal · ${scenario.title}`,
       status: 'Pending',
-      agent: 'CheckoutRefactorBot',
-      oldContent: prevCart,
-      newContent: BROKEN_CART_TS
+      agent: 'CodingAgent',
+      oldContent: prevTarget,
+      newContent: scenario.editedContent,
+      rootCause
     })
+    createdIds.push(proposalId)
 
     return {
+      scenario: {
+        id: scenario.id,
+        title: scenario.title,
+        userPrompt: scenario.userPrompt,
+        targetFile: scenario.targetFile,
+        category: scenario.category
+      },
       state: this.getState(),
-      createdIds: [cssId, cartId, proposalId]
+      createdIds,
+      focusSnapshotId: editId
+    }
+  }
+
+  public simulateAgentMistake(): { state: SandboxStatePayload; createdIds: number[] } {
+    const out = this.simulateScenario('checkout-promo-refactor')
+    return {
+      state: out.state,
+      createdIds: out.createdIds
     }
   }
 
