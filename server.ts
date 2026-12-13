@@ -30,16 +30,9 @@ function resolveModel(raw: unknown): string {
 function getAiClient(): GoogleGenAI {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim()
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured. Check Settings > Secrets.')
+    throw new Error('GEMINI_API_KEY is not configured.')
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build'
-      }
-    }
-  })
+  return new GoogleGenAI({ apiKey })
 }
 
 async function generateStructuredJson<T>(

@@ -231,7 +231,7 @@ npm start -- "C:\path\to\project" "Checkout refactor"
 ```
 To review an AI agent's edit **before** it touches disk, have the agent write its complete replacement to a scratch file and package a proposal from your watched project root:
 ```bash
-undoai propose Codex src/cart.ts C:\scratch\replacement.ts C:\scratch\review.json
+undoai propose Agent src/cart.ts C:\scratch\replacement.ts C:\scratch\review.json
 ```
 Click **＋ Import proposal** on the dashboard, inspect the diff, ShadowOS report, or local AI review, and click **Approve & apply** or **Reject**.
 

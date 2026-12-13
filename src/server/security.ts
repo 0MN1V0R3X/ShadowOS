@@ -27,7 +27,6 @@ export function resolveSafeWorkspacePath(baseDir: string, relativePath: string):
  */
 export function securityHeadersMiddleware(req: Request, res: Response, next: NextFunction): void {
   const isProd = process.env.NODE_ENV === 'production' || process.env.STRICT_HEADERS === 'true'
-  const isAiStudioDevPreview = !isProd && process.env.DISABLE_HMR === 'true'
 
   const cspDirectives = [
     "default-src 'self'",
@@ -38,14 +37,11 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'"
+    "form-action 'self'",
+    "frame-ancestors 'none'"
   ]
 
-  if (!isAiStudioDevPreview) {
-    cspDirectives.push("frame-ancestors 'none'")
-    res.setHeader('X-Frame-Options', 'DENY')
-  }
-
+  res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Content-Security-Policy', cspDirectives.join('; '))
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
