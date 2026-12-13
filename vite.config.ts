@@ -31,10 +31,7 @@ export default defineConfig(() => {
       }
     },
     build: {
-      outDir: 'dist',
-      rollupOptions: {
-        input: path.resolve(rootDir, 'workbench.html')
-      }
+      outDir: 'dist'
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

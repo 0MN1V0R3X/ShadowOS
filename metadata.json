@@ -1,0 +1,6 @@
+{
+  "name": "UndoAI 2.1 — Interactive Workbench",
+  "description": "Browser-native interactive workbench for UndoAI: Check my changes, ShadowOS storefront gate, Time Machine snapshot recovery, and Gemini-powered diff review and check synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

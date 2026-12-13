@@ -1,28 +1,19 @@
 {
-  "name": "undoai",
-  "version": "2.1.0",
+  "name": "undoai-aistudio",
   "private": true,
-  "bin": {
-    "undoai": "./bin/undoai.cjs"
-  },
+  "version": "2.1.0",
+  "type": "module",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
-    "hub": "node bin/undoai.cjs hub",
-    "doctor": "node bin/undoai.cjs doctor",
-    "demo": "node shadow-demo.cjs",
-    "start": "node undoai.cjs",
-    "test": "node test.cjs && node shadow-test.cjs",
-    "app": "node app-demo.cjs",
-    "test:app": "node app-test.cjs && node app-ui-test.cjs",
-    "test:hub": "node hub-test.cjs",
-    "web": "tsx server.ts",
-    "web:start": "node server.ts",
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "test:web": "node --test tests/undoai.test.ts",
+    "test": "node --test tests/undoai.test.ts",
     "eval": "node evals/run-eval.mjs",
+    "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -33,22 +24,20 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
-    "playwright-core": "1.66.0",
-    "quickjs-emscripten": "0.31.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "recharts": "^3.11.3",
     "vite": "^8.3.0"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.28.0",
+    "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
   }
 }

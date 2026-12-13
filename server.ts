@@ -478,9 +478,9 @@ async function startServer(): Promise<void> {
       appType: 'custom'
     })
     app.use(vite.middlewares)
-    app.get(['/', '/workbench.html'], async (req: Request, res: Response, next) => {
+    app.get(['/', '/index.html'], async (req: Request, res: Response, next) => {
       try {
-        const raw = fs.readFileSync(path.resolve(__dirname, 'workbench.html'), 'utf-8')
+        const raw = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8')
         const html = injectSeoMetadata(await vite.transformIndexHtml(req.originalUrl, raw), req)
         res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(html)
       } catch (err) {
@@ -490,7 +490,7 @@ async function startServer(): Promise<void> {
     })
   } else {
     const distDir = path.resolve(__dirname, 'dist')
-    const cachedHtml = fs.readFileSync(path.join(distDir, 'workbench.html'), 'utf-8')
+    const cachedHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8')
     app.use(express.static(distDir, { index: false }))
     app.get('*', (req: Request, res: Response) => {
       res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(injectSeoMetadata(cachedHtml, req))

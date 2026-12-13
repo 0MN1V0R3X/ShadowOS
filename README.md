@@ -1,18 +1,16 @@
-# ![UndoAI](brand/UndoAI-logo.png)
+# ![UndoAI](public/undoai-logo.png)
 
-**Version 2.1** · [UndoAI App Icon](brand/UndoAI-symbol.svg) · [Devfolio Submission](https://devfolio.co/projects/undoai-1774)
+**Version 2.1 · App Bundle (`0MN1V0R3X/ShadowOS`)** · [UndoAI App Icon](public/undoai-symbol.svg) · [Devfolio Submission](https://devfolio.co/projects/undoai-1774) · [Full CLI & Desktop Hub Repo (`0MN1V0R3X/UndoAI`)](https://github.com/0MN1V0R3X/UndoAI)
 ### Safe Recovery, Blast-Radius Intelligence & Behavioral Verification for AI Coding Agents
 
 [![Node.js](https://img.shields.io/badge/Node.js-v24.0.0+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-Native_Node-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5%2F7_Vite-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
-[![QuickJS WASM](https://img.shields.io/badge/QuickJS-WASM_Sandbox-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://bellard.org/quickjs/)
 [![Docker](https://img.shields.io/badge/Docker-node:24--alpine-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
 
 > **Live Cloud & Submission Links**: **Live Demo**: `[LIVE_DEMO_URL]` · **Walkthrough Video**: `[WALKTHROUGH_VIDEO_URL]` · **HackOdisha 6.0 Page**: [devfolio.co/projects/undoai-1774](https://devfolio.co/projects/undoai-1774)
 >
-> **Local Artifacts**: [Download Native Windows Demo (`UndoAI-Native.zip`)](UndoAI-Native.zip) · [Watch V1 Recovery Walkthrough (`UndoAI-Walkthrough.mp4`)](UndoAI-Walkthrough.mp4) · [Browser Simulation (`UndoAI-Demo.html`)](UndoAI-Demo.html) · [Product Showcase (`index.html`)](index.html)
+> **Companion CLI & Desktop Hub**: The local git-worktree, QuickJS WASM, and Chrome/Edge Desktop Hub companion (`bin/undoai.cjs`, `undoai.cjs`) lives in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI). This repository is the standalone **Web Workbench & Cloud / AI Studio App Bundle** kept in sync with `UndoAI`.
 
 ---
 
@@ -24,7 +22,7 @@ AI coding agents rarely break software cleanly. Instead, they mix **valid change
 - Dropping invoice tax or webhook signature verification (`src/billing.ts`, `src/payments/webhook.ts`)
 - Logging sensitive API keys or removing retry loop caps (`src/payments.ts`, `src/queue.ts`)
 
-**UndoAI 2.1** (*Test the edit. Then decide.*) solves this across both a **cloud-ready Web Workbench (`server.ts`, `workbench.html`)** and a **local CLI + Chrome/Edge Desktop Hub (`bin/undoai.cjs`, `undoai.cjs`)** so builders catch regressions, understand *why* the agent drifted, and roll back **only** the broken file without losing good edits.
+**UndoAI 2.1** (*Test the edit. Then decide.*) solves this in a **cloud-ready Web Workbench (`server.ts`, `index.html`)** — paired with our local CLI & Desktop Hub in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI) — so builders catch regressions, understand *why* the agent drifted, and roll back **only** the broken file without losing good edits.
 
 ---
 
@@ -58,18 +56,14 @@ Every change captured in UndoAI flows through a **6-stage diagnostic & recovery 
 
 ## 🧩 Workbench Views & Local Companion Architecture
 
-### Web Workbench Tabs (`workbench.html`)
+### Web Workbench Tabs (`index.html`)
 1. **Sandbox & Recovery**: Interactive `node:sqlite` time machine, public GitHub import, custom diff tester, aligned diff viewer, Dual AI/rule review, live simulation, Graphify/static blast radius, selective restore, and conflict testing.
 2. **Check Changes**: Guided `"Check my changes"` flow (`Fieldnotes Store`, `Mandir Studio` `Content-Signal` pilot, first-commit & missing-Playwright edge cases), Recharts telemetry, inline custom Playwright spec runner, and server-side Gemini check drafting (`/api/gemini/draft-check`).
 3. **ShadowOS Gate**: Live side-by-side storefront preview (`⦻750` vs `⦻0` blocked while teal CTA passes) executing under strict `script-src 'self'` CSP via `src/safeJsEval.ts`, plus natural-language acceptance check synthesis (`/api/gemini/synthesize-check`).
-4. **Evals & CLI**: Live **8-case Regression Eval Scorecard** (`evals/latest-report.json`: `8/8` passed, `100%` precision, `100%` recall, `100%` JSON validity) + Hosted vs Local CLI command guide.
+4. **Evals & CLI**: Live **8-case Regression Eval Scorecard** (`evals/latest-report.json`: `8/8` passed, `100%` precision, `100%` recall, `100%` JSON validity) + Hosted vs Local command guide.
 5. **How to Use**: Interactive 5-step walkthrough launcher.
 
-### Native CLI & Desktop Companion (`bin/undoai.cjs`, `*.cjs`)
-- **All-in-One Desktop Hub (`hub.cjs`, `launcher.cjs`, `hub.html`)**: Unified `undoai` CLI & authenticated Chrome/Edge `--app` window orchestrating **Watch Project**, **App Demo**, **Function Demo**, **AI Review**, **Checkout Judge Lab** (`judge.cjs`), **Check Generator**, and **Offline Simulation** (`UndoAI-Demo.html`).
-- **Real `git worktree` Branch Comparison (`branch-check.cjs`, `project-check.cjs`)**: Isolates baseline and candidate commits in temporary worktrees, validates shared test inputs via `@playwright/test --only-changed`, separates real assertion regressions (`Exit 1`) from inconclusive fixture changes (`Exit 2`), and retains failure traces.
-- **Bounded QuickJS WASM Sandboxes (`shadow.cjs`, `application.cjs`)**: Evaluates standalone functions (`12 MiB` RAM, `80 ms` timeout) and offline Chromium virtual-origin storefronts (`https://shop.undoai.invalid`) behind IntentGuard (`.undoai-intent.json`) before approving staged proposals (`propose.cjs`).
-- **2-Second Snapshot Watcher (`undoai.cjs`)**: Mirrors tracked UTF-8 project files every 2 seconds into an external SQLite database outside the project directory with conflict-checked atomic restores.
+> Need full local filesystem watching, detached `git worktree` Playwright runs (`branch-check.cjs`), or Chrome/Edge Desktop Hub launching? See [`0MN1V0R3X/UndoAI`](https://github.com/0MN1V0R3X/UndoAI).
 
 ---
 
@@ -80,7 +74,7 @@ flowchart TD
     User["Developer / Coding Agent"]
 
     subgraph CloudWorkbench["Web Workbench & Production Server (server.ts + Vite/React)"]
-        UI["Workbench UI (workbench.html / src/main.ts)"]
+        UI["Workbench UI (index.html / src/main.ts)"]
         SafeEval["CSP-Safe JS AST Evaluator (src/safeJsEval.ts)"]
         Sec["Security Middleware (src/server/security.ts)\nCSP · CORS · Rate Limit · Path Guards"]
         Sandbox["Ephemeral Workspace (src/server/sandbox.ts)\nnode:sqlite Prepared Queries · Atomic Restore"]
@@ -90,10 +84,10 @@ flowchart TD
         Eval["8-Case Regression Eval (evals/run-eval.mjs)"]
     end
 
-    subgraph LocalCompanion["Local CLI & Desktop Companion (bin/undoai.cjs)"]
-        Hub["Desktop Hub & Watcher (hub.cjs / undoai.cjs)"]
-        Branch["Detached Worktree Playwright Runner (branch-check.cjs)"]
-        Shadow["QuickJS WASM & Virtual-Origin ShadowOS (shadow.cjs / application.cjs)"]
+    subgraph LocalCompanion["Companion CLI & Desktop Hub (0MN1V0R3X/UndoAI)"]
+        Hub["Desktop Hub & Watcher"]
+        Branch["Worktree Playwright Runner"]
+        Shadow["QuickJS WASM ShadowOS"]
         LocalDB[("External SQLite History")]
     end
 
@@ -116,19 +110,20 @@ flowchart TD
 ## 🔒 Security Hardening & Invariants
 
 Built for public multi-tenant sandbox demos (**ArgosX-ready**):
-- **Zero `'unsafe-eval'` CSP**: Production enforces `Content-Security-Policy: default-src 'self'; script-src 'self'; ...; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` ([`src/server/security.ts`](src/server/security.ts)).
-- **CORS, Payload & Rate Protection**: Same-origin CORS default with explicit `ALLOWED_ORIGIN` allowlist (trailing-slash normalized), `64KB` JSON body limit, IP rate limiting on AI (`20 req/hr`) and sandbox mutations (`60 req/15m`), and `Cache-Control: no-store` on `/api/*`.
+- **Zero `'unsafe-eval'` CSP + HSTS**: Production enforces `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `Content-Security-Policy: default-src 'self'; script-src 'self'; ...; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` ([`src/server/security.ts`](src/server/security.ts)).
+- **CORS, Payload & Rate Protection**: Same-origin CORS default with explicit `ALLOWED_ORIGIN` allow list (trailing-slash normalized), `64KB` JSON body limit, IP rate limiting on AI (`20 req/hr`) and sandbox mutations (`60 req/15m`), and `Cache-Control: no-store` on `/api/*`.
 - **Path Confinement & Safe GitHub Reads**: `resolveSafeWorkspacePath()` rejects null bytes, `..` traversal, and Windows drive-letter escapes; `fetchPublicGithubFiles()` reads only public HTTPS `github.com` JS/TS/CSS/Graphify blobs (`<= 32KB`, max `20` files) as inert text without executing imported code.
-- **Parameterized `node:sqlite` Queries**: Every read/write SQLite query across [`src/server/sandbox.ts`](src/server/sandbox.ts) and [`undoai.cjs`](undoai.cjs) uses prepared `?` bindings (zero raw SQL string concatenation).
+- **Parameterized `node:sqlite` Queries**: Every read/write SQLite query across [`src/server/sandbox.ts`](src/server/sandbox.ts) uses prepared `?` bindings (zero raw SQL string concatenation).
 
 ---
 
 ## 📁 Project Directory Structure
 
 ```text
-UndoAI/
+ShadowOS/
 ├── server.ts                    # Express + Vite/production server (0.0.0.0:${PORT}, /health, /api/*)
-├── workbench.html               # 5-tab Web Workbench entry point
+├── index.html                   # 5-tab Web Workbench entry point
+├── metadata.json                # App bundle capability manifest
 ├── vite.config.ts               # Vite 8 + React/Tailwind bundler configuration
 ├── Dockerfile                   # Multi-stage node:24-alpine container image
 ├── .dockerignore                # Excludes .git, .env, DBs, tests, local artifacts
@@ -151,26 +146,14 @@ UndoAI/
 │       ├── blastRadius.ts       # Graphify graph.json parser & static import tracer
 │       ├── aiReviewer.ts        # Ollama / Featherless / Rule-based adapter + JSON retry
 │       ├── githubImport.ts      # SSRF-guarded public GitHub static file loader
-│       └── security.ts          # CSP, CORS allowlist, IP rate limiter & path confinement
+│       └── security.ts          # HSTS, CSP, CORS allow list, IP rate limiter & path confinement
 ├── evals/
 │   ├── regressions.json         # 8 coding-agent regression & safe control benchmark cases
 │   ├── run-eval.mjs             # Precision, recall, JSON validity & latency evaluator
 │   └── latest-report.json       # Verified 8/8 evaluation scorecard
 ├── tests/
 │   └── undoai.test.ts           # 13-test workbench, CSP eval, Blast Radius, AI retry & security suite
-├── bin/undoai.cjs               # Unified CLI (`undoai hub|watch|demo|propose|generate|check|eval|web|doctor|test`)
-├── store/                       # Sample Fieldnotes store & .undoai-intent.json manifest
-├── undoai.cjs                   # 2-second SQLite snapshot watcher & atomic conflict-checked restore
-├── shadow.cjs                   # Bounded QuickJS WASM worker & IntentGuard enforcer
-├── application.cjs              # Offline Chromium virtual-origin runner
-├── branch-check.cjs             # Detached git worktree Playwright branch comparator
-├── hub.cjs / hub.html           # All-in-One authenticated desktop Hub server & UI
-├── judge.cjs / judge.html       # Checkout Judge Lab multi-session sandbox
-├── ai.cjs / ai-provider.cjs     # CLI Ollama review client + optional Gemini fallback
-├── intent-generate.cjs          # Deterministic & natural-language acceptance check generator
-├── *.test.cjs / test.cjs        # Core, ShadowOS, Hub, App & Branch test suites
-├── brand/                       # Source brand assets (`UndoAI-logo.png`, `UndoAI-symbol.svg`)
-└── package.json                 # Node >=24.0.0 engine pin & npm scripts
+└── package.json                 # Node >=24.0.0 engine pin & App Bundle scripts
 ```
 
 ---
@@ -184,40 +167,28 @@ UndoAI/
 
 ### 1. Run the Web Workbench Locally
 ```bash
-git clone https://github.com/0MN1V0R3X/UndoAI.git
-cd UndoAI
+git clone https://github.com/0MN1V0R3X/ShadowOS.git
+cd ShadowOS
 npm ci --ignore-scripts
 cp .env.example .env
 
 # Development mode (Vite middleware on port 3000)
-npm run web
+npm run dev
 
 # Production mode
 npm run build
-NODE_ENV=production SANDBOX_MODE=true npm run web:start
+NODE_ENV=production SANDBOX_MODE=true npm start
 ```
 
-### 2. Run the Desktop Hub & CLI Companion
-```bash
-npm run hub                      # launches Chrome/Edge --app window (or: npx undoai hub)
-npx undoai doctor                # verify Node, browser, Playwright, QuickJS & Ollama readiness
-npx undoai watch "/path/to/repo" # 2-second SQLite timeline watcher + proposal queue
-npx undoai check --base main --candidate HEAD --test tests/checkout.spec.ts
-```
-
-### 3. Verification Suites
+### 2. Verification Suites
 ```bash
 npm run lint                     # TypeScript check (tsc --noEmit)
 npm run build                    # Production Vite bundle -> dist/
-npm test                         # Core recovery, proposals & QuickJS ShadowOS tests
-npm run test:web                 # 13 Web Workbench sandbox, Graphify, CSP eval & security tests
-npm run test:hub                 # Unified CLI, Hub API, cleanup & embedded UI tests
+npm test                         # 13 Web Workbench sandbox, Graphify, CSP eval & security tests
 npm run eval                     # 8-case coding-agent regression benchmark (8/8 passed)
-npm run test:app                 # Playwright virtual-origin & dashboard UI suite
-npx undoai test all              # Full multi-suite CLI test runner
 ```
 
-### 4. Deploy via Docker (Render / Railway)
+### 3. Deploy via Docker (Render / Railway)
 - **Runtime:** `Docker` (`node:24-alpine` via [`Dockerfile`](Dockerfile))
 - **Health Check Path:** `/health`
 - **Environment Variables:** `NODE_ENV=production`, `SANDBOX_MODE=true`, `AI_PROVIDER=auto` (or `off`), `ALLOWED_ORIGIN=<your-public-https-origin>`, plus optional server-only `FEATHERLESS_API_KEY` / `GEMINI_API_KEY`.
